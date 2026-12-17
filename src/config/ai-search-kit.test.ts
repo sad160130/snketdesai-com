@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { firstQuery, kitHref, toolModeFromQuery } from "./ai-search-kit";
+import { aiTrafficDashboard, firstQuery, kitHref, toolModeFromQuery } from "./ai-search-kit";
 
 describe("tool hub routes", () => {
   it("builds compare and extract links and forwards url and competitor", () => {
@@ -14,6 +14,10 @@ describe("tool hub routes", () => {
       "/ai-search-measurement-kit?mode=extract&url=https%3A%2F%2Fwww.spoteasy.com&competitor=https%3A%2F%2Fwww.apartments.com",
     );
     assert.equal(kitHref("dashboard"), "/ai-search-measurement-kit?mode=dashboard");
+    assert.equal(
+      aiTrafficDashboard.templateUrl,
+      "https://datastudio.google.com/reporting/fc722cda-b905-4b9d-9785-aff6724ade59",
+    );
   });
 
   it("reads mode, url, and competitor from query values", () => {

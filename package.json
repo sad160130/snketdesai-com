@@ -7,7 +7,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "tsx --test src/config/ai-search-kit.test.ts src/lib/ai-audit/*.test.ts"
   },
   "dependencies": {
     "lucide-react": "^0.460.0",
@@ -24,6 +25,7 @@
     "eslint": "^9.18.0",
     "eslint-config-next": "15.1.11",
     "tailwindcss": "^4.0.0",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.3"
   }
 }

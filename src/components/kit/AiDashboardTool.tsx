@@ -2,9 +2,9 @@ import { ArrowUpRight } from "lucide-react";
 import { aiTrafficDashboard } from "@/config/ai-search-kit";
 
 const steps = [
-  "Open the Looker Studio template.",
-  'Click "Use my own data" in the top bar (or open the three-dot menu and click Make a copy).',
-  "Pick your GA4 and Search Console properties.",
+  "Open the Looker Studio dashboard (or use the embedded view right below).",
+  "Click the Google Analytics dropdown at the top of Page 1 to pick your own GA4 property in one click.",
+  "Want your own editable copy? Open the three-dot menu in Looker Studio on desktop and click Make a copy.",
 ];
 
 export function AiDashboardTool() {
