@@ -1,4 +1,4 @@
-import { kitPath } from "@/config/ai-search-kit";
+import { kitHref, kitPath } from "@/config/ai-search-kit";
 
 /**
  * Single source of truth for all site content.
@@ -123,15 +123,22 @@ export const site: SiteConfig = {
     {
       name: "Competitor Diff",
       description: "Compare your URL with a competitor on access, server-rendered text, and schema.",
-      href: kitPath,
+      href: kitHref("compare"),
       badge: "Compare",
       cta: "Open the Free AI Search Tools",
     },
     {
       name: "Passage Grader",
       description: "Read the text an AI bot can fetch and grade each section for citability.",
-      href: kitPath,
+      href: kitHref("extract"),
       badge: "Grade",
+      cta: "Open the Free AI Search Tools",
+    },
+    {
+      name: "AI Traffic Dashboard",
+      description: "Looker Studio GA4 and GSC template for AI referrals, AI Overviews, and zero-click impact.",
+      href: kitHref("dashboard"),
+      badge: "Dashboard",
       cta: "Open the Free AI Search Tools",
     },
   ],

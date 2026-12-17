@@ -3,14 +3,18 @@
 import { useEffect, useState } from "react";
 import { AiAuditTool } from "@/components/kit/AiAuditTool";
 import { AiCompareTool } from "@/components/kit/AiCompareTool";
+import { AiDashboardTool } from "@/components/kit/AiDashboardTool";
 import { AiExtractTool } from "@/components/kit/AiExtractTool";
+import type { ToolMode } from "@/config/ai-search-kit";
 
-type Mode = "audit" | "compare" | "extract";
+type Mode = ToolMode;
 
 function resolveMode(fallback: Mode): Mode {
   const params = new URLSearchParams(window.location.search);
   const requested = params.get("mode");
-  if (requested === "audit" || requested === "compare" || requested === "extract") return requested;
+  if (requested === "audit" || requested === "compare" || requested === "extract" || requested === "dashboard") {
+    return requested;
+  }
   if (params.get("competitor") || params.get("competitorUrl")) return "compare";
   return fallback;
 }
@@ -52,6 +56,8 @@ export function AiToolkit({
     } else if (next === "extract") {
       if (includeModeParam) nextParams.set("mode", "extract");
       if (url) nextParams.set("url", url);
+    } else if (next === "dashboard") {
+      nextParams.set("mode", "dashboard");
     } else if (url) {
       nextParams.set("url", url);
     }
@@ -61,13 +67,13 @@ export function AiToolkit({
   }
 
   const tabClass = (selected: boolean) =>
-    `rounded-xl px-2 py-2.5 text-center text-xs font-semibold transition-colors duration-300 sm:px-4 sm:text-sm ${
+    `rounded-xl px-2 py-2.5 text-center text-xs font-semibold leading-snug transition-colors duration-300 sm:px-3 sm:text-sm ${
       selected ? "bg-ink text-paper" : "text-ink-soft hover:text-ink"
     }`;
 
   return (
     <section id="audit" aria-label="AI tools" className="scroll-mt-32">
-      <div role="tablist" aria-label="Choose a tool" className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-paper-raised p-1">
+      <div role="tablist" aria-label="Choose a tool" className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-paper-raised p-1 sm:grid-cols-4">
         <button
           type="button"
           role="tab"
@@ -100,6 +106,17 @@ export function AiToolkit({
           onClick={() => selectMode("extract")}
         >
           Passage Grader
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-dashboard"
+          aria-selected={mode === "dashboard"}
+          aria-controls="panel-dashboard"
+          className={tabClass(mode === "dashboard")}
+          onClick={() => selectMode("dashboard")}
+        >
+          AI Traffic Dashboard
         </button>
       </div>
 
@@ -135,6 +152,12 @@ export function AiToolkit({
             columnTitle={columnTitle}
             columnHref={columnHref}
           />
+        </div>
+      ) : null}
+
+      {ready && mode === "dashboard" ? (
+        <div role="tabpanel" id="panel-dashboard" aria-labelledby="tab-dashboard" className="mt-8">
+          <AiDashboardTool />
         </div>
       ) : null}
     </section>

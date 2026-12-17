@@ -26,10 +26,19 @@ export function ResourceSection({ resources }: { resources: ResourceItem[] }) {
         data-reveal
         className="mt-8 rounded-2xl border border-line bg-paper-raised p-6 sm:p-8"
       >
-        <ul className="space-y-2 text-sm leading-relaxed text-ink-soft sm:text-base">
+        <p className="text-pretty text-base leading-relaxed text-ink">
+          {resources.length} free AI search tools, including a Looker Studio GA4 and GSC AI Traffic Dashboard.
+        </p>
+        <ul className="mt-4 space-y-2 text-sm leading-relaxed text-ink-soft sm:text-base">
           {resources.map((resource) => (
             <li key={resource.name}>
-              <span className="font-medium text-ink">{resource.name}.</span> {resource.description}
+              <Link
+                href={resource.href}
+                className="font-medium text-ink underline decoration-line-strong decoration-1 underline-offset-4 transition-colors duration-300 hover:text-accent hover:decoration-accent"
+              >
+                {resource.name}
+              </Link>
+              . {resource.description}
             </li>
           ))}
         </ul>
