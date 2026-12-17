@@ -1,147 +1,34 @@
 /**
- * Public copy and constants for the AI Search Measurement Kit.
- * Patterns are the GA4 source regexes, kept here so the page and the
- * copy buttons cannot drift apart.
+ * Public copy for the AI crawler tools.
+ * The original kit route stays /ai-search-measurement-kit so existing links keep working.
  */
 
 export const kitPath = "/ai-search-measurement-kit";
+export const diffPath = "/ai-competitor-diff";
+export const extractPath = "/ai-passage-extractor";
 
-/** www host, matching the canonical published for this page. */
-export const kitCanonical =
-  "https://www.snketdesai.com/ai-search-measurement-kit";
+/** www host, matching the canonical published for each tool. */
+export const kitCanonical = "https://www.snketdesai.com/ai-search-measurement-kit";
+export const diffCanonical = "https://www.snketdesai.com/ai-competitor-diff";
+export const extractCanonical = "https://www.snketdesai.com/ai-passage-extractor";
 
-export const kitTitle = "AI Search Measurement Kit";
+export const kitTitle = "AI Crawler & Citability Checker";
+export const diffTitle = "Competitor AI Citability Diff";
+export const extractTitle = "AI Bot View & Passage Grader";
 
 export const kitDescription =
-  "Free live check for AI crawler access and citability, plus GA4 setup steps, regex patterns, and weekly scorecard templates for AI assistant referrals.";
+  "Free AI search suite: check crawler access, compare a competitor, and see the exact text an AI bot can cite. No login.";
 
-/** Channel condition for "AI referrals (named sources)". Full source match. */
-export const combinedPattern = String.raw`^(.*\.)?(chatgpt\.com|perplexity\.ai|claude\.ai|copilot\.com)$|^(chat\.openai\.com|gemini\.google\.com|bard\.google\.com|copilot\.microsoft\.com)$`;
+export const diffDescription =
+  "Free side-by-side comparison of your URL and a competitor on AI crawler access, server-rendered HTML, schema, and citability.";
 
-/**
- * Example from Google's Custom channel groups help page.
- * Published only for comparison. The kit uses combinedPattern instead.
- */
-export const googleExamplePattern = String.raw`^.*ai|.*\.openai.*|.*chatgpt.*|.*gemini.*|.*gpt.*|.*copilot.*|.*perplexity.*|.*google.*bard.*|.*bard.*google.*|.*bard.*|.*.*gemini.*google.*$`;
+export const extractDescription =
+  "Free view of the non-JavaScript text an AI bot fetches, with a section-by-section citability grade and rewrite notes.";
 
-export const sourcePatterns = [
-  {
-    assistant: "ChatGPT",
-    sources: "chatgpt.com, chat.openai.com",
-    pattern: String.raw`(.*\.)?chatgpt\.com|chat\.openai\.com`,
-  },
-  {
-    assistant: "Perplexity",
-    sources: "perplexity.ai, www.perplexity.ai",
-    pattern: String.raw`(.*\.)?perplexity\.ai`,
-  },
-  {
-    assistant: "Gemini",
-    sources: "gemini.google.com, bard.google.com (older)",
-    pattern: String.raw`gemini\.google\.com|bard\.google\.com`,
-  },
-  {
-    assistant: "Microsoft Copilot",
-    sources: "copilot.microsoft.com, copilot.com",
-    pattern: String.raw`copilot\.microsoft\.com|(.*\.)?copilot\.com`,
-  },
-  {
-    assistant: "Claude",
-    sources: "claude.ai",
-    pattern: String.raw`(.*\.)?claude\.ai`,
-  },
-] as const;
-
-export const perAssistantPatterns = [
-  {
-    channel: "ChatGPT",
-    pattern: String.raw`^(.*\.)?chatgpt\.com$|^chat\.openai\.com$`,
-  },
-  {
-    channel: "Perplexity",
-    pattern: String.raw`^(.*\.)?perplexity\.ai$`,
-  },
-  {
-    channel: "Gemini",
-    pattern: String.raw`^gemini\.google\.com$|^bard\.google\.com$`,
-  },
-  {
-    channel: "Copilot",
-    pattern: String.raw`^copilot\.microsoft\.com$|^(.*\.)?copilot\.com$`,
-  },
-  {
-    channel: "Claude",
-    pattern: String.raw`^(.*\.)?claude\.ai$`,
-  },
-] as const;
-
-export const scorecardFiles = [
-  {
-    href: `${kitPath}/weekly-seo-scorecard-template.csv`,
-    filename: "weekly-seo-scorecard-template.csv",
-    title: "Long format",
-    detail:
-      "One row per metric, ready for Google Sheets or Excel. Week dates and values are blank for you to fill in.",
-  },
-  {
-    href: `${kitPath}/weekly-seo-scorecard-wide-template.csv`,
-    filename: "weekly-seo-scorecard-wide-template.csv",
-    title: "Wide format",
-    detail:
-      "One row per week and one column per metric, for trend charts. The file ships with the header row.",
-  },
-] as const;
-
-export const shouldMatch = [
-  "chatgpt.com",
-  "www.chatgpt.com",
-  "chat.openai.com",
-  "perplexity.ai",
-  "www.perplexity.ai",
-  "gemini.google.com",
-  "bard.google.com",
-  "copilot.microsoft.com",
-  "claude.ai",
-] as const;
-
-export const shouldNotMatch = [
-  "google",
-  "bing",
-  "openai.com",
-  "email",
-  "(direct)",
-] as const;
-
-export const mediaPostColumns = [
-  {
-    title: "The Referral Your Dashboard Calls \u2018Other\u2019",
-    publication: "MediaPost Marketing Insider",
-    date: "December 1, 2026",
-    href: "https://www.mediapost.com/publications/article/419782/the-referral-your-dashboard-calls-other.html",
-  },
-  {
-    title: "Why What\u2019s \u2018Fetched\u2019 Isn\u2019t Always Cited In AI Search",
-    publication: "MediaPost Marketing Insider",
-    date: "December 14, 2026",
-    href: "https://www.mediapost.com/publications/article/420087/why-whats-fetched-isnt-always-cited-in-ai-sear.html",
-  },
-] as const;
-
-export const ga4HelpLinks = [
-  {
-    label: "Default channel group",
-    href: "https://support.google.com/analytics/answer/9756891",
-  },
-  {
-    label: "Custom channel groups",
-    href: "https://support.google.com/analytics/answer/13051316",
-  },
-  {
-    label: "About regular expressions",
-    href: "https://support.google.com/analytics/answer/1034324",
-  },
-  {
-    label: "Get started with Explorations",
-    href: "https://support.google.com/analytics/answer/7579450",
-  },
-] as const;
+/** MediaPost Column #2. The tools link here for the fetch-versus-cite argument. */
+export const mediaPostColumn = {
+  title: "Why What\u2019s \u2018Fetched\u2019 Isn\u2019t Always Cited In AI Search",
+  publication: "MediaPost Marketing Insider",
+  date: "December 14, 2026",
+  href: "https://www.mediapost.com/publications/article/420087/why-whats-fetched-isnt-always-cited-in-ai-sear.html",
+} as const;

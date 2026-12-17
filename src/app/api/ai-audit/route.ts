@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { runAudit } from "@/lib/ai-audit/run";
-import { AuditInputError, assertPublicUrl, normalizeAuditUrl } from "@/lib/ai-audit/ssrf";
+import { AuditInputError, assertPublicUrl, normalizeAuditUrl, runAudit } from "@/lib/ai-audit";
 
 export const runtime = "nodejs";
 export const maxDuration = 15;
