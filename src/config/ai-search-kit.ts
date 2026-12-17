@@ -13,7 +13,7 @@ export const kitCanonical =
 export const kitTitle = "AI Search Measurement Kit";
 
 export const kitDescription =
-  "Free kit for measuring AI assistant referrals in GA4 and reporting them each week beside search, with setup steps, regex patterns, and scorecard templates.";
+  "Free live check for AI crawler access and citability, plus GA4 setup steps, regex patterns, and weekly scorecard templates for AI assistant referrals.";
 
 /** Channel condition for "AI referrals (named sources)". Full source match. */
 export const combinedPattern = String.raw`^(.*\.)?(chatgpt\.com|perplexity\.ai|claude\.ai|copilot\.com)$|^(chat\.openai\.com|gemini\.google\.com|bard\.google\.com|copilot\.microsoft\.com)$`;

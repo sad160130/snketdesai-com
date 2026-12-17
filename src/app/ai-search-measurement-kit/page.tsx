@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ScrollReveal } from "@/components/ScrollReveal";
+import { AiAuditTool } from "@/components/kit/AiAuditTool";
 import { CopyButton } from "@/components/kit/CopyButton";
 import { RegexBlock } from "@/components/kit/RegexBlock";
 import { ScorecardDownloads } from "@/components/kit/ScorecardDownloads";
@@ -60,6 +61,7 @@ const textLink =
   "font-medium text-ink underline decoration-line-strong decoration-1 underline-offset-4 transition-colors duration-300 hover:text-accent hover:decoration-accent";
 
 const nav = [
+  { href: "#audit", label: "Live audit" },
   { href: "#overview", label: "Overview" },
   { href: "#ga4", label: "GA4 setup" },
   { href: "#patterns", label: "Source patterns" },
@@ -245,14 +247,14 @@ export default function AiSearchMeasurementKitPage() {
           <ThemeToggle />
         </header>
 
-        <div className="pt-14 sm:pt-20" data-reveal>
+        <div className="pt-8 sm:pt-12" data-reveal>
           <p className="eyebrow mb-5">Free kit</p>
           <h1 className="text-balance font-display text-5xl font-light leading-[0.98] tracking-tightest text-ink sm:text-6xl">
             AI Search Measurement Kit
           </h1>
           <p className="mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-ink-soft sm:text-xl">
-            A small, free kit for measuring traffic from AI assistants in GA4
-            and reporting it every week next to search.
+            Check whether AI search bots can fetch a URL, and whether the HTML
+            is worth citing. The GA4 guide and weekly scorecards sit below.
           </p>
           <p className="mt-6 text-base text-ink">
             Snket Desai, Director of SEO, Spot Easy
@@ -277,6 +279,48 @@ export default function AiSearchMeasurementKitPage() {
             </a>
           ))}
         </nav>
+
+        <div className="mt-10">
+          <AiAuditTool
+            email={site.email}
+            columnTitle={decemberFourteenth.title}
+            columnHref={decemberFourteenth.href}
+            toolUrl={kitCanonical}
+          />
+        </div>
+
+        <section
+          id="guide"
+          aria-labelledby="guide-title"
+          className="mt-16 scroll-mt-32 border-t border-line pt-10 sm:mt-20"
+        >
+          <p className="eyebrow">Continue</p>
+          <h2
+            id="guide-title"
+            className="mt-3 text-balance font-display text-3xl font-light tracking-tight text-ink sm:text-4xl"
+          >
+            Full GA4 AI Referral Setup Guide & Weekly Scorecard Templates
+          </h2>
+          <p className="mt-4 max-w-2xl text-pretty leading-relaxed text-ink-soft">
+            The checker above is the fetch-versus-cite view for one URL. The
+            guide below is how to measure the AI referrals that arrive in GA4,
+            and how to report them each week.
+          </p>
+          <p className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            <a href="#downloads" className={textLink}>
+              Scorecard downloads
+            </a>
+            <a href="#ga4" className={textLink}>
+              GA4 setup
+            </a>
+            <a href="#patterns" className={textLink}>
+              Source patterns
+            </a>
+            <a href="#scorecard" className={textLink}>
+              Weekly scorecard
+            </a>
+          </p>
+        </section>
 
         <section
           id="downloads"

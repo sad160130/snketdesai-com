@@ -114,7 +114,7 @@ export const site: SiteConfig = {
     {
       name: "AI Search Measurement Kit",
       description:
-        "Measure traffic from AI assistants in GA4, then report it each week beside search. Free setup guide, source patterns, and scorecard templates.",
+        "Run a live AI crawler and citability check on any URL, then measure AI referrals in GA4. Free checker, setup guide, source patterns, and scorecard templates.",
       href: kitPath,
     },
   ],

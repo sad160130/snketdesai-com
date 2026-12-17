@@ -34,7 +34,7 @@ export function ResourceSection({ resources }: { resources: ResourceItem[] }) {
                     aria-hidden="true"
                     className="h-1.5 w-1.5 rounded-full bg-accent"
                   />
-                  Guide
+                  Kit
                 </span>
                 <span className="mt-4 block font-display text-2xl font-medium tracking-tight text-ink sm:text-3xl">
                   {resource.name}
