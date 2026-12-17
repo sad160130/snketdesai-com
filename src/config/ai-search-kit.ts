@@ -6,7 +6,13 @@
 export const kitPath = "/ai-search-measurement-kit";
 // /ai-competitor-diff and /ai-passage-extractor redirect here and forward url and competitor query params.
 
-export type ToolMode = "audit" | "compare" | "extract";
+export type ToolMode = "audit" | "compare" | "extract" | "dashboard";
+
+/** Public Looker Studio template for the AI Traffic Dashboard tab. */
+export const aiTrafficDashboard = {
+  embedUrl: "https://lookerstudio.google.com/embed/reporting/fc722cda-b905-4b9d-9785-aff6724ade59",
+  templateUrl: "https://lookerstudio.google.com/reporting/fc722cda-b905-4b9d-9785-aff6724ade59",
+} as const;
 
 type SearchValue = string | string[] | undefined;
 
@@ -26,7 +32,9 @@ export function firstQuery(value: SearchValue): string | null {
 
 export function toolModeFromQuery(params: Record<string, SearchValue>): ToolMode {
   const requested = firstQuery(params.mode);
-  if (requested === "audit" || requested === "compare" || requested === "extract") return requested;
+  if (requested === "audit" || requested === "compare" || requested === "extract" || requested === "dashboard") {
+    return requested;
+  }
   if (firstQuery(params.competitor) || firstQuery(params.competitorUrl)) return "compare";
   return "audit";
 }
@@ -49,7 +57,7 @@ export const kitCanonical = "https://www.snketdesai.com/ai-search-measurement-ki
 export const kitTitle = "AI Crawler & Citability Checker";
 
 export const kitDescription =
-  "Free AI search suite: check crawler access, compare a competitor, and see the exact text an AI bot can cite. No login.";
+  "4 free AI search tools: check crawler access, compare a competitor, see the text an AI bot can cite, and open a Looker Studio GA4 and GSC AI Traffic Dashboard. No login.";
 
 /** MediaPost Column #2. The tools link here for the fetch-versus-cite argument. */
 export const mediaPostColumn = {

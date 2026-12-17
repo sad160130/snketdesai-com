@@ -13,11 +13,17 @@ describe("tool hub routes", () => {
       kitHref("extract", { url: "https://www.spoteasy.com", competitor: "https://www.apartments.com" }),
       "/ai-search-measurement-kit?mode=extract&url=https%3A%2F%2Fwww.spoteasy.com&competitor=https%3A%2F%2Fwww.apartments.com",
     );
+    assert.equal(kitHref("dashboard"), "/ai-search-measurement-kit?mode=dashboard");
   });
 
   it("reads mode, url, and competitor from query values", () => {
     assert.equal(toolModeFromQuery({}), "audit");
     assert.equal(toolModeFromQuery({ mode: "extract" }), "extract");
+    assert.equal(toolModeFromQuery({ mode: "dashboard" }), "dashboard");
+    assert.equal(
+      toolModeFromQuery({ mode: "dashboard", competitor: "https://www.apartments.com" }),
+      "dashboard",
+    );
     assert.equal(toolModeFromQuery({ competitorUrl: "https://www.apartments.com" }), "compare");
     assert.equal(firstQuery(["", " https://www.spoteasy.com "]), "https://www.spoteasy.com");
     assert.equal(firstQuery(undefined), null);
