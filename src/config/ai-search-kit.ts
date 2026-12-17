@@ -11,7 +11,7 @@ export type ToolMode = "audit" | "compare" | "extract" | "dashboard";
 /** Public Looker Studio template for the AI Traffic Dashboard tab. */
 export const aiTrafficDashboard = {
   embedUrl: "https://lookerstudio.google.com/embed/reporting/fc722cda-b905-4b9d-9785-aff6724ade59",
-  templateUrl: "https://lookerstudio.google.com/reporting/fc722cda-b905-4b9d-9785-aff6724ade59",
+  templateUrl: "https://lookerstudio.google.com/reporting/fc722cda-b905-4b9d-9785-aff6724ade59/preview",
 } as const;
 
 type SearchValue = string | string[] | undefined;
