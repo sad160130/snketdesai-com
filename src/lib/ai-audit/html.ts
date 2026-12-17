@@ -181,6 +181,12 @@ export function countWords(text: string): number {
   return text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 }
 
+/** Numeric tokens in visible text. Commas and a trailing percent stay with the number. */
+export function countNumbers(text: string): number {
+  if (!text) return 0;
+  return text.match(/\d[\d,]*(?:\.\d+)?%?/g)?.length ?? 0;
+}
+
 function headingTexts(html: string, tag: string): string[] {
   const matches = html.match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)<\\/${tag}>`, "gi")) ?? [];
   return matches
@@ -282,7 +288,9 @@ function externalHosts(html: string, finalUrl: string): { hosts: string[]; count
 export function analyzeHtml(html: string, finalUrl: string): HtmlReport {
   const source = stripComments(html);
   const visible = visibleDocument(source);
-  const wordCount = countWords(textOf(visible));
+  const visibleText = textOf(visible);
+  const wordCount = countWords(visibleText);
+  const numberCount = countNumbers(visibleText);
   const h1Texts = headingTexts(visible, "h1").slice(0, 4).map((text) => text.slice(0, 180));
   const h2Count = headingTexts(visible, "h2").length;
   const h3Count = headingTexts(visible, "h3").length;
@@ -334,5 +342,6 @@ export function analyzeHtml(html: string, finalUrl: string): HtmlReport {
     modifiedTime: meta.modifiedTime,
     paragraphCount: paragraphs.length,
     conciseParagraphCount,
+    numberCount,
   };
 }

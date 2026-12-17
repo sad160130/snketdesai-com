@@ -235,17 +235,19 @@ function AuditResults({
   columnTitle,
   columnHref,
   toolUrl,
+  pagePath,
 }: {
   report: AuditReport;
   email: string;
   columnTitle: string;
   columnHref: string;
   toolUrl: string;
+  pagePath: string;
 }) {
   const markdown = auditToMarkdown(report, { columnTitle, columnHref, toolUrl });
   const share = typeof window === "undefined"
     ? toolUrl
-    : `${window.location.origin}/ai-search-measurement-kit?url=${encodeURIComponent(report.normalizedUrl)}`;
+    : `${window.location.origin}${pagePath}?url=${encodeURIComponent(report.normalizedUrl)}`;
   const copyMarkdown = useCopy(markdown);
   const copyShare = useCopy(share);
   const page = report.page;
@@ -505,11 +507,15 @@ export function AiAuditTool({
   columnTitle,
   columnHref,
   toolUrl,
+  pagePath = "/ai-search-measurement-kit",
+  embedded = false,
 }: {
   email: string;
   columnTitle: string;
   columnHref: string;
   toolUrl: string;
+  pagePath?: string;
+  embedded?: boolean;
 }) {
   const [urlInput, setUrlInput] = useState("");
   const [report, setReport] = useState<AuditReport | null>(null);
@@ -551,7 +557,7 @@ export function AiAuditTool({
       window.history.replaceState(
         null,
         "",
-        `/ai-search-measurement-kit?url=${encodeURIComponent(data.normalizedUrl)}`,
+        `${pagePath}?url=${encodeURIComponent(data.normalizedUrl)}`,
       );
     } catch (caught) {
       if (id !== activeRequest) return;
@@ -564,17 +570,22 @@ export function AiAuditTool({
     }
   }
 
+  const runRef = useRef(run);
+  runRef.current = run;
+
   useEffect(() => {
     const initial = new URLSearchParams(window.location.search).get("url");
     if (!initial) return;
     const controller = new AbortController();
     setUrlInput(initial);
-    void run(initial, controller.signal);
+    void runRef.current(initial, controller.signal);
     return () => controller.abort();
   }, []);
 
+  const Root = embedded ? "div" : "section";
+
   return (
-    <section id="audit" aria-labelledby="audit-title" className="scroll-mt-32">
+    <Root id={embedded ? undefined : "audit"} aria-labelledby="audit-title" className="scroll-mt-32">
       <h2 id="audit-title" className="font-display text-3xl font-light tracking-tight text-ink sm:text-4xl">
         Live URL AI Crawler & Citability Checker
       </h2>
@@ -651,8 +662,9 @@ export function AiAuditTool({
           columnTitle={columnTitle}
           columnHref={columnHref}
           toolUrl={toolUrl}
+          pagePath={pagePath}
         />
       ) : null}
-    </section>
+    </Root>
   );
 }

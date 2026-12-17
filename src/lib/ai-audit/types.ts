@@ -93,6 +93,8 @@ export type HtmlReport = {
   modifiedTime: string | null;
   paragraphCount: number;
   conciseParagraphCount: number;
+  /** Count of numeric tokens in the visible HTML, such as 42, 1,420, or 12%. */
+  numberCount: number;
 };
 
 export type ScoreBreakdown = {

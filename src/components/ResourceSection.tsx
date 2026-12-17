@@ -17,7 +17,7 @@ export function ResourceSection({ resources }: { resources: ResourceItem[] }) {
           id="resources-heading"
           className="font-display text-3xl font-light tracking-tightest text-ink sm:text-4xl"
         >
-          Free resource
+          Free tools
         </h2>
       </div>
 
@@ -34,7 +34,7 @@ export function ResourceSection({ resources }: { resources: ResourceItem[] }) {
                     aria-hidden="true"
                     className="h-1.5 w-1.5 rounded-full bg-accent"
                   />
-                  Live
+                  {resource.badge}
                 </span>
                 <span className="mt-4 block font-display text-2xl font-medium tracking-tight text-ink sm:text-3xl">
                   {resource.name}
@@ -44,7 +44,7 @@ export function ResourceSection({ resources }: { resources: ResourceItem[] }) {
                 </span>
               </span>
               <span className="inline-flex shrink-0 items-center gap-2 text-sm font-medium text-ink-soft transition-colors duration-300 group-hover:text-accent">
-                Open the checker
+                {resource.cta}
                 <ArrowRight
                   aria-hidden="true"
                   className="h-[18px] w-[18px] transition-transform duration-300 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"

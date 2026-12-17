@@ -1,4 +1,4 @@
-import { kitPath } from "@/config/ai-search-kit";
+import { diffPath, kitPath } from "@/config/ai-search-kit";
 
 /**
  * Single source of truth for all site content.
@@ -47,6 +47,8 @@ export interface ResourceItem {
   name: string;
   description: string;
   href: string;
+  badge: string;
+  cta: string;
 }
 
 export interface SiteConfig {
@@ -116,6 +118,16 @@ export const site: SiteConfig = {
       description:
         "Paste any URL and see whether AI search bots can fetch it, and whether the HTML is worth citing. Free, no login.",
       href: kitPath,
+      badge: "Live",
+      cta: "Open the checker",
+    },
+    {
+      name: "Competitor AI Citability Diff",
+      description:
+        "Compare your URL with a competitor on AI crawler access, server-rendered text, schema, and citability. Free, no login.",
+      href: diffPath,
+      badge: "Compare",
+      cta: "Open the diff",
     },
   ],
 
