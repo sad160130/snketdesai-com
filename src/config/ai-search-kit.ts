@@ -4,26 +4,52 @@
  */
 
 export const kitPath = "/ai-search-measurement-kit";
-export const diffPath = "/ai-competitor-diff";
-export const extractPath = "/ai-passage-extractor";
+// /ai-competitor-diff and /ai-passage-extractor redirect here and forward url and competitor query params.
 
-/** www host, matching the canonical published for each tool. */
+export type ToolMode = "audit" | "compare" | "extract";
+
+type SearchValue = string | string[] | undefined;
+
+export function firstQuery(value: SearchValue): string | null {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed ? trimmed : null;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const trimmed = item.trim();
+      if (trimmed) return trimmed;
+    }
+  }
+  return null;
+}
+
+export function toolModeFromQuery(params: Record<string, SearchValue>): ToolMode {
+  const requested = firstQuery(params.mode);
+  if (requested === "audit" || requested === "compare" || requested === "extract") return requested;
+  if (firstQuery(params.competitor) || firstQuery(params.competitorUrl)) return "compare";
+  return "audit";
+}
+
+export function kitHref(
+  mode: ToolMode,
+  params: { url?: string | null; competitor?: string | null } = {},
+): string {
+  const next = new URLSearchParams();
+  if (mode !== "audit") next.set("mode", mode);
+  if (params.url) next.set("url", params.url);
+  if (params.competitor) next.set("competitor", params.competitor);
+  const query = next.toString();
+  return query ? `${kitPath}?${query}` : kitPath;
+}
+
+/** www host, matching the canonical published for the hub. */
 export const kitCanonical = "https://www.snketdesai.com/ai-search-measurement-kit";
-export const diffCanonical = "https://www.snketdesai.com/ai-competitor-diff";
-export const extractCanonical = "https://www.snketdesai.com/ai-passage-extractor";
 
 export const kitTitle = "AI Crawler & Citability Checker";
-export const diffTitle = "Competitor AI Citability Diff";
-export const extractTitle = "AI Bot View & Passage Grader";
 
 export const kitDescription =
   "Free AI search suite: check crawler access, compare a competitor, and see the exact text an AI bot can cite. No login.";
-
-export const diffDescription =
-  "Free side-by-side comparison of your URL and a competitor on AI crawler access, server-rendered HTML, schema, and citability.";
-
-export const extractDescription =
-  "Free view of the non-JavaScript text an AI bot fetches, with a section-by-section citability grade and rewrite notes.";
 
 /** MediaPost Column #2. The tools link here for the fetch-versus-cite argument. */
 export const mediaPostColumn = {

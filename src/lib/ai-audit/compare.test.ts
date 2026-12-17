@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { CRAWLERS } from "./crawlers";
-import { buildComparison, comparisonToMarkdown } from "./compare";
+import { blockedSideLabel, buildComparison, comparisonToMarkdown, htmlFetchCallout, pillarDeltaLabel } from "./compare";
 import { sameAuditPage } from "./identity";
 import type { AuditReport, CrawlerCheck, CrawlerStatus, HtmlReport, LlmsFileReport, PageReport, ScoreCategory } from "./types";
 
@@ -232,5 +232,88 @@ describe("competitor diff", () => {
     assert.equal(comparison.winner, "tie");
     assert.equal(comparison.scoreDelta, 0);
     assert.match(comparison.verdict, /tied/);
+    const extract = comparison.categoryDeltas.find((row) => row.id === "extractability");
+    assert.equal(extract?.yourMeasured, true);
+    assert.equal(extract?.competitorMeasured, true);
+    assert.equal(extract?.yourBlockReason, undefined);
+    assert.equal(pillarDeltaLabel(extract!), "0");
+    assert.equal(htmlFetchCallout(comparison), null);
+  });
+
+  it("keeps the measured pillar score when the other HTML fetch is blocked", () => {
+    const meta = {
+      columnTitle: "Why What's Fetched Isn't Always Cited In AI Search",
+      columnHref: "https://www.mediapost.com/publications/article/420087/why-whats-fetched-isnt-always-cited-in-ai-sear.html",
+      toolUrl: "https://www.snketdesai.com/ai-search-measurement-kit",
+    };
+    const yours = report({
+      url: "https://www.spoteasy.com/",
+      score: 85,
+      readable: true,
+    });
+    const competitor = report({
+      url: "https://www.apartments.com/",
+      score: 12,
+      readable: false,
+      html: null,
+    });
+    const comparison = buildComparison(yours, competitor);
+    const extract = comparison.categoryDeltas.find((row) => row.id === "extractability");
+    const schema = comparison.categoryDeltas.find((row) => row.id === "entity");
+    const cite = comparison.categoryDeltas.find((row) => row.id === "citability");
+    const crawl = comparison.categoryDeltas.find((row) => row.id === "crawl");
+    assert.equal(extract?.yours, 85);
+    assert.equal(extract?.yourMeasured, true);
+    assert.equal(extract?.competitorMeasured, false);
+    assert.equal(extract?.competitorBlockReason, "HTTP 403");
+    assert.equal(extract?.yourBlockReason, undefined);
+    assert.equal(extract?.measured, false);
+    assert.equal(schema?.yourMeasured, true);
+    assert.equal(schema?.competitorMeasured, false);
+    assert.equal(cite?.yourMeasured, true);
+    assert.equal(cite?.yours, 85);
+    assert.equal(cite?.competitorBlockReason, "HTTP 403");
+    assert.equal(crawl?.yourMeasured, true);
+    assert.equal(crawl?.competitorMeasured, true);
+    assert.equal(blockedSideLabel(extract?.competitorBlockReason), "Blocked (403)");
+    assert.equal(pillarDeltaLabel(extract!), "Blocked");
+    const note = htmlFetchCallout(comparison);
+    assert.equal(
+      note,
+      "Competitor HTML returned HTTP 403 (firewall/bot protection blocked direct page fetch, so only robots.txt and /llms.txt could be scored for that site. Your site's scores are still shown.)",
+    );
+    const markdown = comparisonToMarkdown(comparison, meta);
+    assert.equal(EM_DASH.test(markdown), false);
+    assert.match(markdown, /AI Search Crawler Access: you 85, competitor 12, delta \+73/);
+    assert.match(markdown, /SSR Extractability & Content Depth: you 85, competitor Blocked \(HTTP 403\), delta Blocked/);
+    assert.match(markdown, /Citability & Attribution Signals: you 85, competitor Blocked \(HTTP 403\), delta Blocked/);
+    assert.match(markdown, /Competitor HTML returned HTTP 403/);
+    assert.doesNotMatch(markdown, /Extractability & Content Depth: you n\/a/);
+
+    const flipped = buildComparison(competitor, yours);
+    const flippedCite = flipped.categoryDeltas.find((row) => row.id === "citability");
+    assert.equal(flippedCite?.yourMeasured, false);
+    assert.equal(flippedCite?.yourBlockReason, "HTTP 403");
+    assert.equal(flippedCite?.competitorMeasured, true);
+    assert.equal(flippedCite?.competitor, 85);
+    const flippedMarkdown = comparisonToMarkdown(flipped, meta);
+    assert.match(flippedMarkdown, /Citability & Attribution Signals: you Blocked \(HTTP 403\), competitor 85, delta Blocked/);
+    assert.match(flippedMarkdown, /Your HTML returned HTTP 403/);
+    assert.equal(EM_DASH.test(flippedMarkdown), false);
+
+    const unreachable = report({
+      url: "https://example.com/down",
+      score: 0,
+      readable: false,
+      html: null,
+    });
+    unreachable.page.httpStatus = null;
+    const missed = buildComparison(yours, unreachable);
+    const missedRow = missed.categoryDeltas.find((row) => row.id === "extractability");
+    assert.equal(missedRow?.competitorBlockReason, "Fetch failed");
+    assert.equal(blockedSideLabel(missedRow?.competitorBlockReason), "Unreachable");
+    assert.equal(pillarDeltaLabel(missedRow!), "--");
+    assert.match(htmlFetchCallout(missed) ?? "", /Unreachable/);
+    assert.equal(EM_DASH.test(htmlFetchCallout(missed) ?? ""), false);
   });
 });

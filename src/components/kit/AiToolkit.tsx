@@ -61,13 +61,13 @@ export function AiToolkit({
   }
 
   const tabClass = (selected: boolean) =>
-    `rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors duration-300 ${
+    `rounded-xl px-2 py-2.5 text-center text-xs font-semibold transition-colors duration-300 sm:px-4 sm:text-sm ${
       selected ? "bg-ink text-paper" : "text-ink-soft hover:text-ink"
     }`;
 
   return (
     <section id="audit" aria-label="AI tools" className="scroll-mt-32">
-      <div role="tablist" aria-label="Choose a tool" className="grid gap-1 rounded-2xl border border-line bg-paper-raised p-1 lg:grid-cols-3">
+      <div role="tablist" aria-label="Choose a tool" className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-paper-raised p-1">
         <button
           type="button"
           role="tab"
@@ -77,7 +77,7 @@ export function AiToolkit({
           className={tabClass(mode === "audit")}
           onClick={() => selectMode("audit")}
         >
-          AI Crawler & Citability Checker
+          Single URL Audit
         </button>
         <button
           type="button"
@@ -88,7 +88,7 @@ export function AiToolkit({
           className={tabClass(mode === "compare")}
           onClick={() => selectMode("compare")}
         >
-          Competitor Citability Diff
+          Competitor Diff
         </button>
         <button
           type="button"
@@ -99,7 +99,7 @@ export function AiToolkit({
           className={tabClass(mode === "extract")}
           onClick={() => selectMode("extract")}
         >
-          AI Bot View & Passage Grader
+          Passage Grader
         </button>
       </div>
 

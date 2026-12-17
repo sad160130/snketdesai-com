@@ -21,7 +21,14 @@ export type CategoryDelta = {
   competitor: number;
   delta: number;
   leader: CompareWinner;
+  /** True only when both sides were actually measured, so the delta is comparable. */
   measured: boolean;
+  yourMeasured: boolean;
+  competitorMeasured: boolean;
+  /** Set when your side could not be measured, for example "HTTP 403" or "Fetch failed". */
+  yourBlockReason?: string;
+  /** Set when the competitor side could not be measured, for example "HTTP 403" or "Fetch failed". */
+  competitorBlockReason?: string;
 };
 
 export type CrawlerDiff = {
@@ -127,10 +134,84 @@ function pillar(
   label: string,
   yours: number,
   competitor: number,
-  measured: boolean,
+  yourMeasured: boolean,
+  competitorMeasured: boolean,
+  yourBlockReason?: string,
+  competitorBlockReason?: string,
 ): CategoryDelta {
   const delta = yours - competitor;
-  return { id, label, yours, competitor, delta, leader: leaderOf(delta), measured };
+  const row: CategoryDelta = {
+    id,
+    label,
+    yours,
+    competitor,
+    delta,
+    leader: leaderOf(delta),
+    measured: yourMeasured && competitorMeasured,
+    yourMeasured,
+    competitorMeasured,
+  };
+  if (!yourMeasured && yourBlockReason) row.yourBlockReason = yourBlockReason;
+  if (!competitorMeasured && competitorBlockReason) row.competitorBlockReason = competitorBlockReason;
+  return row;
+}
+
+/** Why a page HTML fetch could not be scored. Undefined when the HTML was readable. */
+export function pageBlockReason(report: AuditReport): string | undefined {
+  if (report.page.readable) return undefined;
+  if (report.page.httpStatus !== null && report.page.httpStatus >= 400) return `HTTP ${report.page.httpStatus}`;
+  return "Fetch failed";
+}
+
+function unmeasuredReason(id: CategoryDelta["id"], report: AuditReport): string {
+  if (id === "extractability" || id === "entity" || id === "citability") {
+    return pageBlockReason(report) ?? "Fetch failed";
+  }
+  return "Fetch failed";
+}
+
+export function blockedSideLabel(reason: string | undefined, style: "ui" | "markdown" = "ui"): string {
+  if (reason?.startsWith("HTTP ")) {
+    return style === "markdown" ? `Blocked (${reason})` : `Blocked (${reason.slice("HTTP ".length)})`;
+  }
+  return "Unreachable";
+}
+
+export function pillarDeltaLabel(row: CategoryDelta): string {
+  if (row.yourMeasured && row.competitorMeasured) {
+    return row.delta > 0 ? `+${row.delta}` : String(row.delta);
+  }
+  const reasons = [row.yourBlockReason, row.competitorBlockReason];
+  if (reasons.some((reason) => reason?.startsWith("HTTP "))) return "Blocked";
+  return "--";
+}
+
+function sideStatus(label: string, report: AuditReport): string {
+  if (report.page.httpStatus !== null) return `${label} HTTP ${report.page.httpStatus}`;
+  return `${label} unreachable`;
+}
+
+function singleSideCallout(who: "Competitor" | "Your", audit: AuditReport, stillShown: string): string {
+  const status = audit.page.httpStatus;
+  if (status === 401 || status === 403 || status === 429) {
+    return `${who} HTML returned HTTP ${status} (firewall/bot protection blocked direct page fetch, so only robots.txt and /llms.txt could be scored for that site. ${stillShown})`;
+  }
+  if (status !== null && status >= 400) {
+    return `${who} HTML returned HTTP ${status} (the direct page fetch did not return readable HTML, so only robots.txt and /llms.txt could be scored for that site. ${stillShown})`;
+  }
+  return `${who} HTML could not be fetched (Unreachable). Only robots.txt and /llms.txt could be scored for that site. ${stillShown}`;
+}
+
+/** Shown when either page HTML fetch failed. Null when both HTML bodies were readable. */
+export function htmlFetchCallout(report: ComparisonReport): string | null {
+  const yoursBlocked = !report.yourAudit.page.readable;
+  const theirsBlocked = !report.competitorAudit.page.readable;
+  if (!yoursBlocked && !theirsBlocked) return null;
+  if (yoursBlocked && theirsBlocked) {
+    return `Both HTML fetches failed (${sideStatus("your site", report.yourAudit)}; ${sideStatus("competitor", report.competitorAudit)}). Only robots.txt and /llms.txt could be scored.`;
+  }
+  if (theirsBlocked) return singleSideCallout("Competitor", report.competitorAudit, "Your site's scores are still shown.");
+  return singleSideCallout("Your", report.yourAudit, "The competitor's scores are still shown.");
 }
 
 function findBot(report: AuditReport, token: string, label: string, category: CrawlerCategory): CrawlerCheck {
@@ -470,41 +551,67 @@ function verdictFor(delta: number, winner: CompareWinner, incomplete: boolean): 
 export function buildComparison(yourAudit: AuditReport, competitorAudit: AuditReport): ComparisonReport {
   const scoreDelta = yourAudit.scores.overall - competitorAudit.scores.overall;
   const winner = leaderOf(scoreDelta);
+  const yourExtractable = categoryMeasured(yourAudit, "extractability");
+  const theirExtractable = categoryMeasured(competitorAudit, "extractability");
+  const yourCitable = categoryMeasured(yourAudit, "citability");
+  const theirCitable = categoryMeasured(competitorAudit, "citability");
+  const yourSchema = yourAudit.page.readable;
+  const theirSchema = competitorAudit.page.readable;
+  const yourCrawl = categoryMeasured(yourAudit, "crawl");
+  const theirCrawl = categoryMeasured(competitorAudit, "crawl");
+  const yourLlms = llmsMeasured(yourAudit);
+  const theirLlms = llmsMeasured(competitorAudit);
+
   const categoryDeltas: CategoryDelta[] = [
     pillar(
       "crawl",
       "AI Search Crawler Access",
       categoryScore(yourAudit, "crawl"),
       categoryScore(competitorAudit, "crawl"),
-      categoryMeasured(yourAudit, "crawl") && categoryMeasured(competitorAudit, "crawl"),
+      yourCrawl,
+      theirCrawl,
+      yourCrawl ? undefined : unmeasuredReason("crawl", yourAudit),
+      theirCrawl ? undefined : unmeasuredReason("crawl", competitorAudit),
     ),
     pillar(
       "llms",
       "/llms.txt & Discovery",
       llmsScore(yourAudit),
       llmsScore(competitorAudit),
-      llmsMeasured(yourAudit) && llmsMeasured(competitorAudit),
+      yourLlms,
+      theirLlms,
+      yourLlms ? undefined : unmeasuredReason("llms", yourAudit),
+      theirLlms ? undefined : unmeasuredReason("llms", competitorAudit),
     ),
     pillar(
       "extractability",
       "SSR Extractability & Content Depth",
       categoryScore(yourAudit, "extractability"),
       categoryScore(competitorAudit, "extractability"),
-      categoryMeasured(yourAudit, "extractability") && categoryMeasured(competitorAudit, "extractability"),
+      yourExtractable,
+      theirExtractable,
+      yourExtractable ? undefined : unmeasuredReason("extractability", yourAudit),
+      theirExtractable ? undefined : unmeasuredReason("extractability", competitorAudit),
     ),
     pillar(
       "entity",
       "Structured Data & Entity Signals",
       schemaScore(yourAudit),
       schemaScore(competitorAudit),
-      yourAudit.page.readable && competitorAudit.page.readable,
+      yourSchema,
+      theirSchema,
+      yourSchema ? undefined : unmeasuredReason("entity", yourAudit),
+      theirSchema ? undefined : unmeasuredReason("entity", competitorAudit),
     ),
     pillar(
       "citability",
       "Citability & Attribution Signals",
       categoryScore(yourAudit, "citability"),
       categoryScore(competitorAudit, "citability"),
-      categoryMeasured(yourAudit, "citability") && categoryMeasured(competitorAudit, "citability"),
+      yourCitable,
+      theirCitable,
+      yourCitable ? undefined : unmeasuredReason("citability", yourAudit),
+      theirCitable ? undefined : unmeasuredReason("citability", competitorAudit),
     ),
   ];
 
@@ -535,8 +642,8 @@ function metric(label: string, yours: string, competitor: string): string {
   return `- ${label}: you ${yours}; competitor ${competitor}`;
 }
 
-function htmlValue(report: AuditReport, read: (html: HtmlReport) => string, empty = "not measured"): string {
-  if (!report.html || !report.page.readable) return empty;
+function htmlValue(report: AuditReport, read: (html: HtmlReport) => string): string {
+  if (!report.html || !report.page.readable) return blockedSideLabel(pageBlockReason(report), "markdown");
   return read(report.html);
 }
 
@@ -579,11 +686,16 @@ export function comparisonToMarkdown(
   }
 
   lines.push("", "## Pillars", "");
+  const fetchNote = htmlFetchCallout(report);
+  if (fetchNote) lines.push(fetchNote, "");
   for (const pillarRow of report.categoryDeltas) {
-    const yoursValue = pillarRow.measured ? String(pillarRow.yours) : "n/a";
-    const theirValue = pillarRow.measured ? String(pillarRow.competitor) : "n/a";
-    const delta = pillarRow.measured ? (pillarRow.delta > 0 ? `+${pillarRow.delta}` : String(pillarRow.delta)) : "n/a";
-    lines.push(`- ${pillarRow.label}: you ${yoursValue}, competitor ${theirValue}, delta ${delta}`);
+    const yoursValue = pillarRow.yourMeasured
+      ? String(pillarRow.yours)
+      : blockedSideLabel(pillarRow.yourBlockReason, "markdown");
+    const theirValue = pillarRow.competitorMeasured
+      ? String(pillarRow.competitor)
+      : blockedSideLabel(pillarRow.competitorBlockReason, "markdown");
+    lines.push(`- ${pillarRow.label}: you ${yoursValue}, competitor ${theirValue}, delta ${pillarDeltaLabel(pillarRow)}`);
   }
 
   lines.push("", "## AI crawler access", "");
@@ -632,8 +744,8 @@ export function comparisonToMarkdown(
     ),
     metric(
       "Canonical",
-      yours.page.canonical ?? "none",
-      competitor.page.canonical ?? "none",
+      yours.page.readable ? (yours.page.canonical ?? "none") : blockedSideLabel(pageBlockReason(yours), "markdown"),
+      competitor.page.readable ? (competitor.page.canonical ?? "none") : blockedSideLabel(pageBlockReason(competitor), "markdown"),
     ),
     metric(
       "Author",

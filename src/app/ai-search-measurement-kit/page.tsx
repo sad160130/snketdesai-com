@@ -2,17 +2,11 @@ import type { Metadata } from "next";
 import { AiToolkit } from "@/components/kit/AiToolkit";
 import { ToolPage } from "@/components/kit/ToolPage";
 import { site } from "@/config/site";
-import {
-  diffPath,
-  extractPath,
-  kitCanonical,
-  kitDescription,
-  kitPath,
-  kitTitle,
-  mediaPostColumn,
-} from "@/config/ai-search-kit";
+import { kitCanonical, kitDescription, kitPath, kitTitle, mediaPostColumn, toolModeFromQuery } from "@/config/ai-search-kit";
 
 const pageTitle = `${kitTitle} | ${site.name}`;
+
+type Query = Record<string, string | string[] | undefined>;
 
 export const metadata: Metadata = {
   title: { absolute: pageTitle },
@@ -45,7 +39,10 @@ export const metadata: Metadata = {
   },
 };
 
-export default function AiSearchMeasurementKitPage() {
+export default async function AiSearchMeasurementKitPage({ searchParams }: { searchParams: Promise<Query> }) {
+  const params = await searchParams;
+  const initialMode = toolModeFromQuery(params);
+
   return (
     <ToolPage
       title={kitTitle}
@@ -53,14 +50,10 @@ export default function AiSearchMeasurementKitPage() {
       description={kitDescription}
       eyebrow="Free tool"
       subtitle="Check crawler access, compare a competitor, or read the text an AI bot can actually cite."
-      related={[
-        { href: diffPath, label: "Open the competitor diff" },
-        { href: extractPath, label: "Open the passage grader" },
-      ]}
       mailtoSubject="AI Crawler and Citability Checker"
     >
       <AiToolkit
-        initialMode="audit"
+        initialMode={initialMode}
         pagePath={kitPath}
         includeModeParam
         email={site.email}
