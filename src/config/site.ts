@@ -1,3 +1,5 @@
+import { kitPath } from "@/config/ai-search-kit";
+
 /**
  * Single source of truth for all site content.
  * Edit this file to change copy, links, and the project grid — no component
@@ -41,6 +43,12 @@ export interface ProjectCard {
   logo?: string;
 }
 
+export interface ResourceItem {
+  name: string;
+  description: string;
+  href: string;
+}
+
 export interface SiteConfig {
   /** Canonical production URL — no trailing slash. */
   url: string;
@@ -54,6 +62,8 @@ export interface SiteConfig {
   socials: SocialLink[];
   /** Brand names for the "Previously" strip — text only, no logos. */
   experience: string[];
+  /** Free guides linked from the homepage. */
+  resources: ResourceItem[];
   projects: ProjectCard[];
 }
 
@@ -98,6 +108,15 @@ export const site: SiteConfig = {
     "Goldman Sachs",
     "JPMorgan Chase",
     "McAfee",
+  ],
+
+  resources: [
+    {
+      name: "AI Search Measurement Kit",
+      description:
+        "Measure traffic from AI assistants in GA4, then report it each week beside search. Free setup guide, source patterns, and scorecard templates.",
+      href: kitPath,
+    },
   ],
 
   projects: [
