@@ -3,7 +3,7 @@ import { aiTrafficDashboard } from "@/config/ai-search-kit";
 
 const steps = [
   "Open the Looker Studio template.",
-  'Click "Use my own data" in the top bar (or Make a copy).',
+  'Click "Use my own data" in the top bar (or open the three-dot menu and click Make a copy).',
   "Pick your GA4 and Search Console properties.",
 ];
 
