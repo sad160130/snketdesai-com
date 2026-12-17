@@ -35,7 +35,6 @@ export function ToolPage({
   description,
   eyebrow,
   subtitle,
-  related,
   mailtoSubject,
   children,
 }: {
@@ -44,7 +43,6 @@ export function ToolPage({
   description: string;
   eyebrow: string;
   subtitle: string;
-  related: { href: string; label: string }[];
   mailtoSubject: string;
   children: ReactNode;
 }) {
@@ -68,8 +66,8 @@ export function ToolPage({
     },
   };
   const nav = [
+    { href: "/", label: "Home" },
     { href: "#audit", label: "Tools" },
-    ...related,
     { href: "#column", label: "Column" },
     { href: "#feedback", label: "Feedback" },
   ];
@@ -92,13 +90,6 @@ export function ToolPage({
             {title}
           </h1>
           <p className="mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-ink-soft sm:text-xl">{subtitle}</p>
-          <p className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
-            {related.map((link) => (
-              <Link key={link.href} href={link.href} className={textLink}>
-                {link.label}
-              </Link>
-            ))}
-          </p>
           <p className="mt-6 text-base text-ink">Snket Desai, Director of SEO, Spot Easy</p>
           <p className="mt-2 text-sm text-ink-soft">
             <a href="https://creativecommons.org/licenses/by/4.0/" className={textLink}>

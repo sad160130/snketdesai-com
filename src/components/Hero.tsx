@@ -1,17 +1,27 @@
 import Image from "next/image";
+import Link from "next/link";
 import { Socials } from "@/components/Socials";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { kitPath } from "@/config/ai-search-kit";
 import type { SiteConfig } from "@/config/site";
 
 export function Hero({ site }: { site: SiteConfig }) {
   return (
     <header className="relative">
       {/* Top bar: wordmark + theme toggle */}
-      <div className="flex items-center justify-between pt-7 sm:pt-9">
+      <div className="flex items-center justify-between gap-3 pt-7 sm:pt-9">
         <span className="font-display text-lg tracking-tightest text-ink">
           S<span className="text-accent">.</span>D
         </span>
-        <ThemeToggle />
+        <div className="flex items-center gap-2 sm:gap-3">
+          <Link
+            href={kitPath}
+            className="inline-flex items-center whitespace-nowrap rounded-full border border-line-strong bg-paper-raised px-3 py-1.5 text-xs font-semibold text-ink transition-colors duration-300 hover:border-accent hover:text-accent sm:px-3.5 sm:text-sm"
+          >
+            Free AI Tools
+          </Link>
+          <ThemeToggle />
+        </div>
       </div>
 
       <div className="pt-14 sm:pt-20 lg:pt-24">

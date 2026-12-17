@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { kitPath } from "@/config/ai-search-kit";
 import type { ResourceItem } from "@/config/site";
 
 export function ResourceSection({ resources }: { resources: ResourceItem[] }) {
@@ -21,39 +22,25 @@ export function ResourceSection({ resources }: { resources: ResourceItem[] }) {
         </h2>
       </div>
 
-      <ul className="mt-10 flex flex-col gap-5">
-        {resources.map((resource) => (
-          <li key={resource.href} data-reveal>
-            <Link
-              href={resource.href}
-              className="group flex flex-col gap-6 rounded-2xl border border-line bg-paper-raised p-6 transition-all duration-300 hover:-translate-y-1 hover:border-accent/40 hover:shadow-[0_18px_40px_-24px_rgba(0,0,0,0.35)] motion-reduce:hover:translate-y-0 sm:flex-row sm:items-end sm:justify-between sm:p-8"
-            >
-              <span className="max-w-2xl">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-line-strong px-2.5 py-1 text-[0.7rem] font-semibold uppercase tracking-wider text-ink-soft">
-                  <span
-                    aria-hidden="true"
-                    className="h-1.5 w-1.5 rounded-full bg-accent"
-                  />
-                  {resource.badge}
-                </span>
-                <span className="mt-4 block font-display text-2xl font-medium tracking-tight text-ink sm:text-3xl">
-                  {resource.name}
-                </span>
-                <span className="mt-3 block text-pretty text-[0.95rem] leading-relaxed text-ink-soft sm:text-base">
-                  {resource.description}
-                </span>
-              </span>
-              <span className="inline-flex shrink-0 items-center gap-2 text-sm font-medium text-ink-soft transition-colors duration-300 group-hover:text-accent">
-                {resource.cta}
-                <ArrowRight
-                  aria-hidden="true"
-                  className="h-[18px] w-[18px] transition-transform duration-300 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
-                />
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <div
+        data-reveal
+        className="mt-8 rounded-2xl border border-line bg-paper-raised p-6 sm:p-8"
+      >
+        <ul className="space-y-2 text-sm leading-relaxed text-ink-soft sm:text-base">
+          {resources.map((resource) => (
+            <li key={resource.name}>
+              <span className="font-medium text-ink">{resource.name}.</span> {resource.description}
+            </li>
+          ))}
+        </ul>
+        <Link
+          href={kitPath}
+          className="mt-6 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-semibold text-paper transition-colors duration-300 hover:bg-accent"
+        >
+          Open the Free AI Search Tools
+          <ArrowRight aria-hidden="true" className="h-4 w-4" />
+        </Link>
+      </div>
     </section>
   );
 }

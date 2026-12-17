@@ -2,7 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeftRight, Check, Copy, Download } from "lucide-react";
-import { buildComparison, comparisonToMarkdown, type ComparisonReport, type CrawlerDiff, type GapImpact, type PriorityGap } from "@/lib/ai-audit/compare";
+import {
+  blockedSideLabel,
+  buildComparison,
+  comparisonToMarkdown,
+  htmlFetchCallout,
+  pageBlockReason,
+  pillarDeltaLabel,
+  type ComparisonReport,
+  type CrawlerDiff,
+  type GapImpact,
+  type PriorityGap,
+} from "@/lib/ai-audit/compare";
 import { sameAuditPage } from "@/lib/ai-audit/identity";
 import type { AuditReport, CrawlerStatus, HtmlReport } from "@/lib/ai-audit/types";
 
@@ -131,7 +142,7 @@ function sharePath(pagePath: string, includeModeParam: boolean, url: string, com
 }
 
 function htmlText(report: AuditReport, read: (html: HtmlReport) => string): string {
-  if (!report.html || !report.page.readable) return "Not measured";
+  if (!report.html || !report.page.readable) return blockedSideLabel(pageBlockReason(report));
   return read(report.html);
 }
 
@@ -225,7 +236,11 @@ function CompareResults({
       yours: yours.page.httpStatus === null ? "Not fetched" : String(yours.page.httpStatus),
       competitor: competitor.page.httpStatus === null ? "Not fetched" : String(competitor.page.httpStatus),
     },
-    { label: "Canonical", yours: yours.page.canonical ?? "None", competitor: competitor.page.canonical ?? "None" },
+    {
+      label: "Canonical",
+      yours: yours.page.readable ? (yours.page.canonical ?? "None") : blockedSideLabel(pageBlockReason(yours)),
+      competitor: competitor.page.readable ? (competitor.page.canonical ?? "None") : blockedSideLabel(pageBlockReason(competitor)),
+    },
     { label: "Author", yours: htmlText(yours, (html) => (html.author ? "Present" : "Missing")), competitor: htmlText(competitor, (html) => (html.author ? "Present" : "Missing")) },
     {
       label: "Publish date",
@@ -286,20 +301,34 @@ function CompareResults({
 
       <section className="rounded-2xl border border-line bg-paper-raised p-5 sm:p-6">
         <h3 className="font-display text-2xl font-light tracking-tight text-ink">Pillar breakdown</h3>
+        <PillarCallout report={report} />
         <div className="mt-5 grid gap-5">
           {report.categoryDeltas.map((pillar) => (
             <div key={pillar.id}>
-              <div className="flex items-baseline justify-between gap-3">
+              <div className="flex items-center justify-between gap-3">
                 <p className="text-sm font-medium text-ink">{pillar.label}</p>
-                <p className="text-sm text-ink-soft">
-                  {pillar.measured ? (pillar.delta > 0 ? `+${pillar.delta}` : pillar.delta) : "n/a"}
+                <p
+                  className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${
+                    pillar.yourMeasured && pillar.competitorMeasured
+                      ? "border-line-strong text-ink"
+                      : "border-line text-ink-faint"
+                  }`}
+                >
+                  {pillarDeltaLabel(pillar)}
                 </p>
               </div>
-              <DualBar label="You" value={pillar.measured ? pillar.yours : 0} display={pillar.measured ? String(pillar.yours) : "n/a"} tone="you" />
+              <DualBar
+                label="You"
+                value={pillar.yourMeasured ? pillar.yours : 0}
+                display={pillar.yourMeasured ? String(pillar.yours) : blockedSideLabel(pillar.yourBlockReason)}
+                muted={!pillar.yourMeasured}
+                tone="you"
+              />
               <DualBar
                 label="Competitor"
-                value={pillar.measured ? pillar.competitor : 0}
-                display={pillar.measured ? String(pillar.competitor) : "n/a"}
+                value={pillar.competitorMeasured ? pillar.competitor : 0}
+                display={pillar.competitorMeasured ? String(pillar.competitor) : blockedSideLabel(pillar.competitorBlockReason)}
+                muted={!pillar.competitorMeasured}
                 tone="them"
               />
             </div>
@@ -367,14 +396,34 @@ function ScoreBlock({ label, score, host, partial }: { label: string; score: num
   );
 }
 
-function DualBar({ label, value, display, tone }: { label: string; value: number; display: string; tone: "you" | "them" }) {
+function PillarCallout({ report }: { report: ComparisonReport }) {
+  const note = htmlFetchCallout(report);
+  if (!note) return null;
   return (
-    <div className="mt-2 grid grid-cols-[5.5rem_1fr_2.5rem] items-center gap-2">
+    <p className="mt-3 rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm leading-relaxed text-ink-soft">{note}</p>
+  );
+}
+
+function DualBar({
+  label,
+  value,
+  display,
+  muted = false,
+  tone,
+}: {
+  label: string;
+  value: number;
+  display: string;
+  muted?: boolean;
+  tone: "you" | "them";
+}) {
+  return (
+    <div className="mt-2 grid grid-cols-[5.5rem_1fr_auto] items-center gap-2">
       <p className="text-xs text-ink-soft">{label}</p>
       <div className="h-1.5 overflow-hidden rounded-full bg-line">
-        <div className={`h-full rounded-full ${tone === "you" ? "bg-accent" : "bg-ink/45"}`} style={{ width: `${value}%` }} />
+        <div className={`h-full rounded-full ${tone === "you" ? "bg-accent" : "bg-ink/45"}`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
       </div>
-      <p className="text-right text-xs font-medium text-ink">{display}</p>
+      <p className={`min-w-8 text-right text-xs font-medium ${muted ? "text-ink-faint" : "text-ink"}`}>{display}</p>
     </div>
   );
 }

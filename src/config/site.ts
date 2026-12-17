@@ -1,8 +1,8 @@
-import { diffPath, extractPath, kitPath } from "@/config/ai-search-kit";
+import { kitPath } from "@/config/ai-search-kit";
 
 /**
  * Single source of truth for all site content.
- * Edit this file to change copy, links, and the project grid — no component
+ * Edit this file to change copy, links, and the project grid. No component
  * code needs to be touched.
  */
 
@@ -52,7 +52,7 @@ export interface ResourceItem {
 }
 
 export interface SiteConfig {
-  /** Canonical production URL — no trailing slash. */
+  /** Canonical production URL, no trailing slash. */
   url: string;
   name: string;
   role: string;
@@ -62,7 +62,7 @@ export interface SiteConfig {
   /** Contact email address (no "mailto:" prefix). */
   email: string;
   socials: SocialLink[];
-  /** Brand names for the "Previously" strip — text only, no logos. */
+  /** Brand names for the Previously strip. Text only, no logos. */
   experience: string[];
   /** Free guides linked from the homepage. */
   resources: ResourceItem[];
@@ -74,7 +74,7 @@ export const site: SiteConfig = {
   name: "Snket Desai",
   role: "Senior SEO Manager @ Capital One Shopping",
   tagline:
-    "10 years scaling organic traffic for Fortune 500 and crypto media — now building SEO tools and content sites of my own.",
+    "10 years scaling organic traffic for Fortune 500 and crypto media. Now building SEO tools and content sites of my own.",
   avatar: "/avatar.jpg",
   email: "snket@snketdesai.com",
 
@@ -114,28 +114,25 @@ export const site: SiteConfig = {
 
   resources: [
     {
-      name: "Live AI Crawler & Citability Checker",
-      description:
-        "Paste any URL and see whether AI search bots can fetch it, and whether the HTML is worth citing. Free, no login.",
+      name: "Single URL Audit",
+      description: "Check one URL for AI crawler access and whether the HTML is worth citing.",
       href: kitPath,
-      badge: "Live",
-      cta: "Open the checker",
+      badge: "Audit",
+      cta: "Open the Free AI Search Tools",
     },
     {
-      name: "Competitor AI Citability Diff",
-      description:
-        "Compare your URL with a competitor on AI crawler access, server-rendered text, schema, and citability. Free, no login.",
-      href: diffPath,
+      name: "Competitor Diff",
+      description: "Compare your URL with a competitor on access, server-rendered text, and schema.",
+      href: kitPath,
       badge: "Compare",
-      cta: "Open the diff",
+      cta: "Open the Free AI Search Tools",
     },
     {
-      name: "AI Bot View & Passage Grader",
-      description:
-        "See the non-JavaScript text an AI bot fetches, then grade each section for citability. Free, no login.",
-      href: extractPath,
-      badge: "Read",
-      cta: "Open the grader",
+      name: "Passage Grader",
+      description: "Read the text an AI bot can fetch and grade each section for citability.",
+      href: kitPath,
+      badge: "Grade",
+      cta: "Open the Free AI Search Tools",
     },
   ],
 
@@ -150,21 +147,21 @@ export const site: SiteConfig = {
     {
       name: "WhiteScreen.wiki",
       description:
-        "Free, ad-free full-screen color tool — 44 curated shades for focus, less eye strain, and screen testing.",
+        "Free, ad-free full-screen color tool: 44 curated shades for focus, less eye strain, and screen testing.",
       tag: "Tool",
       url: "https://whitescreen.wiki/",
     },
     {
       name: "TextFormater.online",
       description:
-        "Browser-based text toolkit — 50+ case converters, formatters, and generators, all client-side, no signup.",
+        "Browser-based text toolkit: 50+ case converters, formatters, and generators, all client-side, no signup.",
       tag: "Tool",
       url: "https://www.textformater.online/",
     },
     {
       name: "Stealth SaaS",
       description:
-        "Ad intelligence for niche agencies. Scan any niche + city to surface which local businesses are running Meta & Google ads — and, just as usefully, which aren't. Name + launch coming soon.",
+        "Ad intelligence for niche agencies. Scan any niche + city to surface which local businesses are running Meta & Google ads, and, just as usefully, which aren't. Name + launch coming soon.",
       tag: "Stealth",
       url: null,
     },
