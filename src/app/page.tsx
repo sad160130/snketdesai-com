@@ -1,6 +1,7 @@
 import { Hero } from "@/components/Hero";
 import { ExperienceStrip } from "@/components/ExperienceStrip";
 import { ProjectGrid } from "@/components/ProjectGrid";
+import { ResourceSection } from "@/components/ResourceSection";
 import { Footer } from "@/components/Footer";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { site } from "@/config/site";
@@ -13,6 +14,7 @@ export default function Home() {
         <Hero site={site} />
         <ExperienceStrip brands={site.experience} />
         <ProjectGrid projects={site.projects} />
+        <ResourceSection resources={site.resources} />
       </main>
       <Footer site={site} />
     </div>
