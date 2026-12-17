@@ -112,9 +112,9 @@ export const site: SiteConfig = {
 
   resources: [
     {
-      name: "AI Search Measurement Kit",
+      name: "Live AI Crawler & Citability Checker",
       description:
-        "Run a live AI crawler and citability check on any URL, then measure AI referrals in GA4. Free checker, setup guide, source patterns, and scorecard templates.",
+        "Paste any URL and see whether AI search bots can fetch it, and whether the HTML is worth citing. Free, no login.",
       href: kitPath,
     },
   ],

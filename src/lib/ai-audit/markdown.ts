@@ -49,7 +49,7 @@ export function auditToMarkdown(
   }
 
   lines.push(
-    `Prepared for review with the AI Search Measurement Kit.`,
+    `Prepared for review with the AI Crawler & Citability Checker.`,
     `Author: ${AUDIT_AUTHOR}`,
     `Tool: ${meta.toolUrl}`,
     "",
