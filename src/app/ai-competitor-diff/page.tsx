@@ -7,6 +7,7 @@ import {
   diffDescription,
   diffPath,
   diffTitle,
+  extractPath,
   kitPath,
   mediaPostColumn,
 } from "@/config/ai-search-kit";
@@ -52,8 +53,10 @@ export default function AiCompetitorDiffPage() {
       description={diffDescription}
       eyebrow="Free tool"
       subtitle="Compare your URL with a competitor on crawler access, server-rendered HTML, schema, and citability."
-      otherHref={kitPath}
-      otherLabel="Open the single URL audit"
+      related={[
+        { href: kitPath, label: "Open the single URL audit" },
+        { href: extractPath, label: "Open the passage grader" },
+      ]}
       mailtoSubject="Competitor AI Citability Diff"
     >
       <AiToolkit

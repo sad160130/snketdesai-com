@@ -6,6 +6,7 @@
  */
 
 export { runAudit } from "@/lib/ai-audit/run";
+export { runExtraction } from "@/lib/ai-audit/extract-run";
 export { buildComparison, comparisonToMarkdown } from "@/lib/ai-audit/compare";
 export { pageIdentity, sameAuditPage } from "@/lib/ai-audit/identity";
 export { AuditInputError, assertPublicUrl, normalizeAuditUrl } from "@/lib/ai-audit/ssrf";

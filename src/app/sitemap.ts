@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { diffCanonical, kitCanonical } from "@/config/ai-search-kit";
+import { diffCanonical, extractCanonical, kitCanonical } from "@/config/ai-search-kit";
 import { site } from "@/config/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -18,6 +18,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: diffCanonical,
+      lastModified: new Date(),
+      changeFrequency: "monthly",
+      priority: 0.8,
+    },
+    {
+      url: extractCanonical,
       lastModified: new Date(),
       changeFrequency: "monthly",
       priority: 0.8,

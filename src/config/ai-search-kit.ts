@@ -5,21 +5,27 @@
 
 export const kitPath = "/ai-search-measurement-kit";
 export const diffPath = "/ai-competitor-diff";
+export const extractPath = "/ai-passage-extractor";
 
 /** www host, matching the canonical published for each tool. */
 export const kitCanonical = "https://www.snketdesai.com/ai-search-measurement-kit";
 export const diffCanonical = "https://www.snketdesai.com/ai-competitor-diff";
+export const extractCanonical = "https://www.snketdesai.com/ai-passage-extractor";
 
 export const kitTitle = "AI Crawler & Citability Checker";
 export const diffTitle = "Competitor AI Citability Diff";
+export const extractTitle = "AI Bot View & Passage Grader";
 
 export const kitDescription =
-  "Free live check of whether AI search bots can fetch a URL, and whether the HTML is worth citing. Audit one page, or compare it with a competitor.";
+  "Free AI search suite: check crawler access, compare a competitor, and see the exact text an AI bot can cite. No login.";
 
 export const diffDescription =
   "Free side-by-side comparison of your URL and a competitor on AI crawler access, server-rendered HTML, schema, and citability.";
 
-/** MediaPost Column #2. Both tools link here for the fetch-versus-cite argument. */
+export const extractDescription =
+  "Free view of the non-JavaScript text an AI bot fetches, with a section-by-section citability grade and rewrite notes.";
+
+/** MediaPost Column #2. The tools link here for the fetch-versus-cite argument. */
 export const mediaPostColumn = {
   title: "Why What\u2019s \u2018Fetched\u2019 Isn\u2019t Always Cited In AI Search",
   publication: "MediaPost Marketing Insider",

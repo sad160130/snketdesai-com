@@ -4,6 +4,7 @@ import { ToolPage } from "@/components/kit/ToolPage";
 import { site } from "@/config/site";
 import {
   diffPath,
+  extractPath,
   kitCanonical,
   kitDescription,
   kitPath,
@@ -51,9 +52,11 @@ export default function AiSearchMeasurementKitPage() {
       canonical={kitCanonical}
       description={kitDescription}
       eyebrow="Free tool"
-      subtitle="Audit one URL, or compare it with a competitor. Both checks use the same live fetch."
-      otherHref={diffPath}
-      otherLabel="Open the competitor diff"
+      subtitle="Check crawler access, compare a competitor, or read the text an AI bot can actually cite."
+      related={[
+        { href: diffPath, label: "Open the competitor diff" },
+        { href: extractPath, label: "Open the passage grader" },
+      ]}
       mailtoSubject="AI Crawler and Citability Checker"
     >
       <AiToolkit

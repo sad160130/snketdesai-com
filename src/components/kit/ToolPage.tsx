@@ -35,8 +35,7 @@ export function ToolPage({
   description,
   eyebrow,
   subtitle,
-  otherHref,
-  otherLabel,
+  related,
   mailtoSubject,
   children,
 }: {
@@ -45,8 +44,7 @@ export function ToolPage({
   description: string;
   eyebrow: string;
   subtitle: string;
-  otherHref: string;
-  otherLabel: string;
+  related: { href: string; label: string }[];
   mailtoSubject: string;
   children: ReactNode;
 }) {
@@ -71,7 +69,7 @@ export function ToolPage({
   };
   const nav = [
     { href: "#audit", label: "Tools" },
-    { href: otherHref, label: otherLabel },
+    ...related,
     { href: "#column", label: "Column" },
     { href: "#feedback", label: "Feedback" },
   ];
@@ -94,10 +92,12 @@ export function ToolPage({
             {title}
           </h1>
           <p className="mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-ink-soft sm:text-xl">{subtitle}</p>
-          <p className="mt-4">
-            <Link href={otherHref} className={textLink}>
-              {otherLabel}
-            </Link>
+          <p className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+            {related.map((link) => (
+              <Link key={link.href} href={link.href} className={textLink}>
+                {link.label}
+              </Link>
+            ))}
           </p>
           <p className="mt-6 text-base text-ink">Snket Desai, Director of SEO, Spot Easy</p>
           <p className="mt-2 text-sm text-ink-soft">
@@ -128,7 +128,7 @@ export function ToolPage({
 
         <Section id="column" title="Why a fetch is not a citation">
           <p>
-            Both tools compare crawler access with the HTML a server actually sends. The argument behind those signals is{" "}
+            These tools compare crawler access with the HTML a server actually sends. The argument behind those signals is{" "}
             <a href={mediaPostColumn.href} target="_blank" rel="noopener noreferrer" className={textLink}>
               {mediaPostColumn.title}
             </a>

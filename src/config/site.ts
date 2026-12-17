@@ -1,4 +1,4 @@
-import { diffPath, kitPath } from "@/config/ai-search-kit";
+import { diffPath, extractPath, kitPath } from "@/config/ai-search-kit";
 
 /**
  * Single source of truth for all site content.
@@ -128,6 +128,14 @@ export const site: SiteConfig = {
       href: diffPath,
       badge: "Compare",
       cta: "Open the diff",
+    },
+    {
+      name: "AI Bot View & Passage Grader",
+      description:
+        "See the non-JavaScript text an AI bot fetches, then grade each section for citability. Free, no login.",
+      href: extractPath,
+      badge: "Read",
+      cta: "Open the grader",
     },
   ],
 

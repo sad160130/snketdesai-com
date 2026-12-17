@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { AiAuditTool } from "@/components/kit/AiAuditTool";
 import { AiCompareTool } from "@/components/kit/AiCompareTool";
+import { AiExtractTool } from "@/components/kit/AiExtractTool";
 
-type Mode = "audit" | "compare";
+type Mode = "audit" | "compare" | "extract";
 
 function resolveMode(fallback: Mode): Mode {
   const params = new URLSearchParams(window.location.search);
   const requested = params.get("mode");
-  if (requested === "audit" || requested === "compare") return requested;
+  if (requested === "audit" || requested === "compare" || requested === "extract") return requested;
   if (params.get("competitor") || params.get("competitorUrl")) return "compare";
   return fallback;
 }
@@ -48,6 +49,9 @@ export function AiToolkit({
       if (includeModeParam) nextParams.set("mode", "compare");
       if (url) nextParams.set("url", url);
       if (competitor) nextParams.set("competitor", competitor);
+    } else if (next === "extract") {
+      if (includeModeParam) nextParams.set("mode", "extract");
+      if (url) nextParams.set("url", url);
     } else if (url) {
       nextParams.set("url", url);
     }
@@ -63,7 +67,7 @@ export function AiToolkit({
 
   return (
     <section id="audit" aria-label="AI tools" className="scroll-mt-32">
-      <div role="tablist" aria-label="Choose a tool" className="grid gap-1 rounded-2xl border border-line bg-paper-raised p-1 sm:grid-cols-2">
+      <div role="tablist" aria-label="Choose a tool" className="grid gap-1 rounded-2xl border border-line bg-paper-raised p-1 lg:grid-cols-3">
         <button
           type="button"
           role="tab"
@@ -73,7 +77,7 @@ export function AiToolkit({
           className={tabClass(mode === "audit")}
           onClick={() => selectMode("audit")}
         >
-          Single URL Audit
+          AI Crawler & Citability Checker
         </button>
         <button
           type="button"
@@ -85,6 +89,17 @@ export function AiToolkit({
           onClick={() => selectMode("compare")}
         >
           Competitor Citability Diff
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-extract"
+          aria-selected={mode === "extract"}
+          aria-controls="panel-extract"
+          className={tabClass(mode === "extract")}
+          onClick={() => selectMode("extract")}
+        >
+          AI Bot View & Passage Grader
         </button>
       </div>
 
@@ -104,6 +119,17 @@ export function AiToolkit({
       {ready && mode === "compare" ? (
         <div role="tabpanel" id="panel-compare" aria-labelledby="tab-compare" className="mt-8">
           <AiCompareTool
+            pagePath={pagePath}
+            includeModeParam={includeModeParam}
+            columnTitle={columnTitle}
+            columnHref={columnHref}
+          />
+        </div>
+      ) : null}
+
+      {ready && mode === "extract" ? (
+        <div role="tabpanel" id="panel-extract" aria-labelledby="tab-extract" className="mt-8">
+          <AiExtractTool
             pagePath={pagePath}
             includeModeParam={includeModeParam}
             columnTitle={columnTitle}
