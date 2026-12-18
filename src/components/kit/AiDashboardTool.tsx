@@ -65,7 +65,8 @@ export function AiDashboardTool() {
           ))}
         </ol>
         <p className="mt-4 text-sm leading-relaxed text-ink-soft">
-          No third-party OAuth access or login to snketdesai.com required.
+          Sign in with Google in the embedded report so the Data Controls can use your credentials. No third-party
+          OAuth access or login to snketdesai.com required.
         </p>
       </div>
 
