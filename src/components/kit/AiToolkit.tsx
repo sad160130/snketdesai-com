@@ -116,7 +116,7 @@ export function AiToolkit({
           className={tabClass(mode === "dashboard")}
           onClick={() => selectMode("dashboard")}
         >
-          AI Traffic Dashboard
+          Opportunity Dashboard
         </button>
       </div>
 

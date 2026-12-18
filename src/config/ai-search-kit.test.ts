@@ -16,7 +16,11 @@ describe("tool hub routes", () => {
     assert.equal(kitHref("dashboard"), "/ai-search-measurement-kit?mode=dashboard");
     assert.equal(
       aiTrafficDashboard.templateUrl,
-      "https://datastudio.google.com/reporting/fc722cda-b905-4b9d-9785-aff6724ade59",
+      "https://lookerstudio.google.com/reporting/ea16b6e6-df41-408f-9076-61c28b155e02",
+    );
+    assert.equal(
+      aiTrafficDashboard.embedUrl,
+      "https://lookerstudio.google.com/embed/reporting/ea16b6e6-df41-408f-9076-61c28b155e02",
     );
   });
 

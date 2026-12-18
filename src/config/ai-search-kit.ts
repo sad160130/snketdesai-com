@@ -8,10 +8,10 @@ export const kitPath = "/ai-search-measurement-kit";
 
 export type ToolMode = "audit" | "compare" | "extract" | "dashboard";
 
-/** Public Looker Studio template for the AI Traffic Dashboard tab. */
+/** Public Looker Studio report for the AI Search & Organic Opportunity Dashboard tab. */
 export const aiTrafficDashboard = {
-  embedUrl: "https://lookerstudio.google.com/embed/reporting/fc722cda-b905-4b9d-9785-aff6724ade59",
-  templateUrl: "https://datastudio.google.com/reporting/fc722cda-b905-4b9d-9785-aff6724ade59",
+  embedUrl: "https://lookerstudio.google.com/embed/reporting/ea16b6e6-df41-408f-9076-61c28b155e02",
+  templateUrl: "https://lookerstudio.google.com/reporting/ea16b6e6-df41-408f-9076-61c28b155e02",
 } as const;
 
 type SearchValue = string | string[] | undefined;
@@ -57,7 +57,7 @@ export const kitCanonical = "https://www.snketdesai.com/ai-search-measurement-ki
 export const kitTitle = "AI Crawler & Citability Checker";
 
 export const kitDescription =
-  "4 free AI search tools: check crawler access, compare a competitor, see the text an AI bot can cite, and open a Looker Studio GA4 and GSC AI Traffic Dashboard. No login.";
+  "4 free AI search tools: check crawler access, compare a competitor, see the text an AI bot can cite, and open a Looker Studio AI Search and Organic Opportunity Dashboard. No login.";
 
 /** MediaPost Column #2. The tools link here for the fetch-versus-cite argument. */
 export const mediaPostColumn = {

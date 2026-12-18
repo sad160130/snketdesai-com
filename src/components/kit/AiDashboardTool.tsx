@@ -1,36 +1,51 @@
 import { ArrowUpRight } from "lucide-react";
 import { aiTrafficDashboard } from "@/config/ai-search-kit";
 
+const pages = [
+  {
+    title: "Page 1. AI Traffic & Conversion Value",
+    body: "GA4 Data Control. Track AI referral traffic and the conversion value it produces.",
+  },
+  {
+    title: "Page 2. AIO & Zero-Click CTR Decay",
+    body: "Search Console Data Control. Measure AI Overview and zero-click CTR decay.",
+  },
+  {
+    title: "Page 3. Query Fan-Out & Prompt-Length Intelligence",
+    body: "See query fan-out and prompt-length patterns behind AI search demand.",
+  },
+  {
+    title: "Page 4. Page Opportunity & Quick-Win Action Matrix",
+    body: "Rank pages by opportunity and surface quick-win actions.",
+  },
+];
+
 const steps = [
-  "Open the Looker Studio dashboard (or use the embedded view right below).",
-  "Click the Google Analytics dropdown at the top of Page 1 to pick your own GA4 property in one click.",
+  "Open the Looker Studio dashboard, or use the embedded view right below.",
+  "On Page 1, use the GA4 Data Control to pick your own GA4 property.",
+  "On Page 2, use the Search Console Data Control to pick your own Search Console property.",
+  "The dashboard runs on Viewer's credentials, so your GA4 and Search Console data stays private to you.",
   "Want your own editable copy? Open the three-dot menu in Looker Studio on desktop and click Make a copy.",
 ];
 
 export function AiDashboardTool() {
   return (
     <div>
-      <h2 className="font-display text-3xl font-light tracking-tight text-ink sm:text-4xl">AI Traffic Dashboard</h2>
+      <h2 className="font-display text-3xl font-light tracking-tight text-ink sm:text-4xl">
+        AI Search & Organic Opportunity Dashboard
+      </h2>
       <p className="mt-3 max-w-2xl text-pretty leading-relaxed text-ink-soft">
-        Snket Desai&rsquo;s free 2-page Looker Studio template. Page 1 tracks GA4 AI referrals. Page 2 tracks Google
-        Search Console AI Overview and zero-click impact.
+        Snket Desai&rsquo;s free 4-page Looker Studio dashboard. It runs on Viewer&rsquo;s credentials so every
+        user&rsquo;s GA4 and Search Console data stays private to them.
       </p>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <article className="rounded-2xl border border-line bg-paper-raised p-5">
-          <h3 className="font-display text-xl font-medium tracking-tight text-ink">Page 1. GA4 AI referrals</h3>
-          <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-            Sessions from ChatGPT, Perplexity, Claude, Gemini, Copilot, and Grok, with engagement rate, key events,
-            trends, and top AI landing pages.
-          </p>
-        </article>
-        <article className="rounded-2xl border border-line bg-paper-raised p-5">
-          <h3 className="font-display text-xl font-medium tracking-tight text-ink">Page 2. AI Overviews</h3>
-          <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-            Google Search Console AI Overview and zero-click impact: impressions vs CTR trend, high-impression low-CTR
-            queries, and top landing pages.
-          </p>
-        </article>
+        {pages.map((page) => (
+          <article key={page.title} className="rounded-2xl border border-line bg-paper-raised p-5">
+            <h3 className="font-display text-xl font-medium tracking-tight text-ink">{page.title}</h3>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">{page.body}</p>
+          </article>
+        ))}
       </div>
 
       <div className="mt-6 rounded-2xl border border-line bg-paper-raised p-6 sm:p-8">
@@ -57,7 +72,7 @@ export function AiDashboardTool() {
       <div className="mt-6 overflow-hidden rounded-xl">
         <iframe
           src={aiTrafficDashboard.embedUrl}
-          title="AI Search Traffic Dashboard: GA4 + GSC"
+          title="AI Search & Organic Opportunity Dashboard"
           className="w-full h-[820px] rounded-xl border border-slate-200 bg-white"
           allowFullScreen
           sandbox="allow-storage-access-by-user-activation allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
