@@ -49,7 +49,7 @@ export default async function AiSearchMeasurementKitPage({ searchParams }: { sea
       canonical={kitCanonical}
       description={kitDescription}
       eyebrow="4 free tools"
-      subtitle="Check crawler access, compare a competitor, read the text an AI bot can cite, or open the Looker Studio GA4 and GSC AI Traffic Dashboard."
+      subtitle="Check crawler access, compare a competitor, read the text an AI bot can cite, or open the Looker Studio AI Search and Organic Opportunity Dashboard."
       mailtoSubject="AI Crawler and Citability Checker"
     >
       <AiToolkit

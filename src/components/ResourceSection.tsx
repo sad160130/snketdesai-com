@@ -27,7 +27,7 @@ export function ResourceSection({ resources }: { resources: ResourceItem[] }) {
         className="mt-8 rounded-2xl border border-line bg-paper-raised p-6 sm:p-8"
       >
         <p className="text-pretty text-base leading-relaxed text-ink">
-          {resources.length} free AI search tools, including a Looker Studio GA4 and GSC AI Traffic Dashboard.
+          {resources.length} free AI search tools, including a Looker Studio AI Search and Organic Opportunity Dashboard.
         </p>
         <ul className="mt-4 space-y-2 text-sm leading-relaxed text-ink-soft sm:text-base">
           {resources.map((resource) => (

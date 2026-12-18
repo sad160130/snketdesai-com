@@ -135,8 +135,9 @@ export const site: SiteConfig = {
       cta: "Open the Free AI Search Tools",
     },
     {
-      name: "AI Traffic Dashboard",
-      description: "Looker Studio GA4 and GSC template for AI referrals, AI Overviews, and zero-click impact.",
+      name: "AI Search & Organic Opportunity Dashboard",
+      description:
+        "4-page Looker Studio dashboard for AI traffic and conversion value, AIO and zero-click CTR decay, query fan-out, and page opportunities. Runs on Viewer's credentials so your GA4 and Search Console data stays private.",
       href: kitHref("dashboard"),
       badge: "Dashboard",
       cta: "Open the Free AI Search Tools",
