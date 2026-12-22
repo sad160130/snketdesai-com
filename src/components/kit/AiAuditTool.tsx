@@ -276,6 +276,10 @@ function AuditResults({
               ) : null}
             </p>
             <p className="mt-2 break-all text-sm text-ink-soft">{report.normalizedUrl}</p>
+            <p className="mt-2 text-sm leading-relaxed text-ink">
+              Detected page type: <span className="font-medium">{report.pageType.label}</span>
+            </p>
+            <p className="mt-1 text-pretty text-sm leading-relaxed text-ink-soft">{report.pageType.reason}</p>
             {report.scores.partial && report.scores.partialReason ? (
               <p className="mt-3 text-pretty text-sm leading-relaxed text-ink">{report.scores.partialReason}</p>
             ) : (
@@ -291,6 +295,9 @@ function AuditResults({
         <details className="mt-5 text-sm text-ink-soft">
           <summary className="cursor-pointer font-medium text-ink">How the score is built</summary>
           <div className="mt-3 space-y-4">
+            <p>
+              Detected page type: {report.pageType.label}. {report.pageType.reason}
+            </p>
             {report.scores.categories.map((category) => (
               <div key={category.id}>
                 <p className="font-medium text-ink">
@@ -302,7 +309,9 @@ function AuditResults({
                 <ul className="mt-1 space-y-1">
                   {category.breakdown.map((item) => (
                     <li key={item.label}>
-                      {item.label}: {item.points}/{item.max}. {item.detail}
+                      {item.max === 0
+                        ? `${item.label}: ${item.detail}`
+                        : `${item.label}: ${item.points}/${item.max}. ${item.detail}`}
                     </li>
                   ))}
                 </ul>
@@ -424,6 +433,8 @@ function AuditResults({
         <h4 className="mt-6 text-sm font-semibold text-ink">JSON-LD schema and attribution</h4>
         {html ? (
           <dl className="mt-3 grid gap-4 sm:grid-cols-2">
+            <Fact label="Detected page type" value={html.pageType.label} />
+            <Fact label="Open Graph og:type" value={html.ogType ?? "None"} />
             <Fact label="Types" value={html.jsonLdTypes.length ? html.jsonLdTypes.join(", ") : "None"} />
             <Fact label="Blocks parsed" value={`${html.jsonLdBlocks} found, ${html.jsonLdParseErrors} unreadable`} />
             <Fact label="Author" value={html.author ? "Present" : "Missing"} />
@@ -431,7 +442,11 @@ function AuditResults({
             <Fact label="sameAs" value={html.sameAs ? "Present" : "Missing"} />
             <Fact
               label="Dates"
-              value={`datePublished ${html.datePublished ? "yes" : "no"}, dateModified ${html.dateModified ? "yes" : "no"}`}
+              value={
+                html.pageType.id === "article"
+                  ? `datePublished ${html.datePublished ? "yes" : "no"}, dateModified ${html.dateModified ? "yes" : "no"}`
+                  : `Not required for this page type. datePublished ${html.datePublished ? "yes" : "no"}, dateModified ${html.dateModified ? "yes" : "no"}`
+              }
             />
           </dl>
         ) : (

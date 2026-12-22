@@ -1,5 +1,10 @@
 import { CRAWLERS } from "@/lib/ai-audit/crawlers";
 import { AUDIT_AUTHOR } from "@/lib/ai-audit/constants";
+import {
+  isArticleSchemaType,
+  isGeneralPageSchemaType,
+  isHomepageEntityType,
+} from "@/lib/ai-audit/page-type";
 import type {
   AuditReport,
   CrawlerCategory,
@@ -260,14 +265,32 @@ function llmsState(file: LlmsFileReport): string {
   return `has no usable /llms.txt (HTTP ${file.httpStatus ?? "no response"})`;
 }
 
-function schemaWeight(types: string[]): number {
-  const valued = new Set(["Article", "NewsArticle", "BlogPosting", "TechArticle", "FAQPage", "Person", "Organization"]);
-  return types.reduce((total, type) => total + (valued.has(type) ? 3 : 1), 0);
+function schemaWeight(html: HtmlReport): number {
+  return html.jsonLdTypes.reduce((total, type) => {
+    if (html.pageType.id === "homepage") {
+      return total + (isHomepageEntityType(type) || type === "WebSite" ? 3 : 1);
+    }
+    if (html.pageType.id === "article") {
+      return total + (isArticleSchemaType(type) || type === "Person" || type === "Organization" || type === "FAQPage" ? 3 : 1);
+    }
+    return total + (isGeneralPageSchemaType(type) || type === "FAQPage" ? 3 : 1);
+  }, 0);
+}
+
+function pageTypeLabelOf(report: AuditReport): string {
+  return report.html?.pageType.label ?? report.pageType.label;
 }
 
 function schemaList(types: string[]): string {
   if (types.length === 0) return "no JSON-LD types";
   return joinAnd(types.slice(0, 6));
+}
+
+export function publishDateLabel(html: HtmlReport, style: "ui" | "markdown" = "ui"): string {
+  const present = html.datePublished || Boolean(html.publishedTime) || html.hasTimeElement;
+  if (present) return style === "ui" ? "Present" : "yes";
+  if (html.pageType.id !== "article") return "Not required";
+  return style === "ui" ? "Missing" : "no";
 }
 
 function buildGaps(yours: AuditReport, competitor: AuditReport): PriorityGap[] {
@@ -430,8 +453,8 @@ function pushContentGaps(drafts: DraftGap[], yours: HtmlReport, competitor: Html
     yours.jsonLdTypes.some((type) => !theirTypes.has(type)) ||
     competitor.jsonLdTypes.some((type) => !yourTypes.has(type));
   if (typesDiffer) {
-    const yourWeight = schemaWeight(yours.jsonLdTypes);
-    const theirWeight = schemaWeight(competitor.jsonLdTypes);
+    const yourWeight = schemaWeight(yours);
+    const theirWeight = schemaWeight(competitor);
     const theyLead = theirWeight > yourWeight;
     const youLead = yourWeight > theirWeight;
     drafts.push({
@@ -439,7 +462,7 @@ function pushContentGaps(drafts: DraftGap[], yours: HtmlReport, competitor: Html
       leader: theyLead ? "competitor" : "yours",
       weight: 60 + Math.abs(theirWeight - yourWeight),
       title: theyLead ? "Competitor has richer JSON-LD" : youLead ? "You have richer JSON-LD" : "JSON-LD types differ",
-      detail: `Your page has ${schemaList(yours.jsonLdTypes)}. The competitor has ${schemaList(competitor.jsonLdTypes)}.`,
+      detail: `Your page is a ${yours.pageType.label.toLowerCase()} with ${schemaList(yours.jsonLdTypes)}. The competitor is a ${competitor.pageType.label.toLowerCase()} with ${schemaList(competitor.jsonLdTypes)}.`,
     });
   }
 
@@ -455,7 +478,7 @@ function pushContentGaps(drafts: DraftGap[], yours: HtmlReport, competitor: Html
 
   const youDated = yours.datePublished || Boolean(yours.publishedTime) || yours.hasTimeElement;
   const theyDated = competitor.datePublished || Boolean(competitor.publishedTime) || competitor.hasTimeElement;
-  if (youDated !== theyDated) {
+  if (yours.pageType.id === "article" && competitor.pageType.id === "article" && youDated !== theyDated) {
     drafts.push({
       impact: "low",
       leader: theyDated ? "competitor" : "yours",
@@ -726,6 +749,7 @@ export function comparisonToMarkdown(
       htmlValue(yours, (html) => String(html.externalDomainCount)),
       htmlValue(competitor, (html) => String(html.externalDomainCount)),
     ),
+    metric("Detected page type", pageTypeLabelOf(yours), pageTypeLabelOf(competitor)),
     metric(
       "JSON-LD types",
       htmlValue(yours, (html) => (html.jsonLdTypes.length ? html.jsonLdTypes.join(", ") : "none")),
@@ -754,8 +778,8 @@ export function comparisonToMarkdown(
     ),
     metric(
       "Publish date",
-      htmlValue(yours, (html) => (html.datePublished || html.publishedTime || html.hasTimeElement ? "yes" : "no")),
-      htmlValue(competitor, (html) => (html.datePublished || html.publishedTime || html.hasTimeElement ? "yes" : "no")),
+      htmlValue(yours, (html) => publishDateLabel(html, "markdown")),
+      htmlValue(competitor, (html) => publishDateLabel(html, "markdown")),
     ),
     "",
     "A crawler can fetch a URL and still have nothing clean to cite. Access and extractability are different checks.",

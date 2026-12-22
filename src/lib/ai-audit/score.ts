@@ -1,3 +1,9 @@
+import {
+  isArticleSchemaType,
+  isGeneralPageSchemaType,
+  isHomepageEntityType,
+  schemaChecksFor,
+} from "@/lib/ai-audit/page-type";
 import type {
   CrawlerCheck,
   HtmlReport,
@@ -12,16 +18,7 @@ import type {
 
 type Draft = Recommendation & { rank: number };
 
-const ARTICLE_TYPES = new Set([
-  "Article",
-  "NewsArticle",
-  "BlogPosting",
-  "TechArticle",
-  "Report",
-  "ScholarlyArticle",
-]);
-
-const OTHER_TYPES = new Set([
+const ARTICLE_SUPPORT_TYPES = new Set([
   "FAQPage",
   "Product",
   "WebPage",
@@ -201,44 +198,181 @@ function semanticPoints(html: HtmlReport): ScoreBreakdown {
 
 function typePoints(html: HtmlReport): ScoreBreakdown {
   const types = html.jsonLdTypes;
-  if (types.some((type) => ARTICLE_TYPES.has(type))) {
-    return { label: "JSON-LD type", points: 30, max: 30, detail: `Article-like types: ${types.join(", ")}.` };
+  const pageType = html.pageType;
+  const prefix = `Detected page type: ${pageType.label}.`;
+
+  if (pageType.id === "homepage") {
+    if (types.some((type) => isHomepageEntityType(type))) {
+      return {
+        label: "JSON-LD type",
+        points: 30,
+        max: 30,
+        detail: `${prefix} Homepage entity types: ${types.join(", ")}.`,
+      };
+    }
+    if (types.includes("WebSite") && html.publisher) {
+      return {
+        label: "JSON-LD type",
+        points: 30,
+        max: 30,
+        detail: `${prefix} WebSite includes a publisher. Types: ${types.join(", ")}.`,
+      };
+    }
+    if (types.includes("WebSite")) {
+      return {
+        label: "JSON-LD type",
+        points: 22,
+        max: 30,
+        detail: `${prefix} WebSite is present. Add Organization, Person, or LocalBusiness, or nest a publisher. Types: ${types.join(", ")}.`,
+      };
+    }
+    if (types.length > 0) {
+      return {
+        label: "JSON-LD type",
+        points: 14,
+        max: 30,
+        detail: `${prefix} Types: ${types.join(", ")}. A homepage is clearer with Organization, Person, LocalBusiness, or WebSite.`,
+      };
+    }
+    return {
+      label: "JSON-LD type",
+      points: 0,
+      max: 30,
+      detail: `${prefix} No JSON-LD types found. A homepage should name the Organization, Person, or LocalBusiness.`,
+    };
   }
-  if (types.some((type) => OTHER_TYPES.has(type))) {
-    return { label: "JSON-LD type", points: 22, max: 30, detail: `Types: ${types.join(", ")}.` };
+
+  if (pageType.id === "article") {
+    if (types.some((type) => isArticleSchemaType(type))) {
+      return {
+        label: "JSON-LD type",
+        points: 30,
+        max: 30,
+        detail: `${prefix} Article-like types: ${types.join(", ")}.`,
+      };
+    }
+    if (types.some((type) => ARTICLE_SUPPORT_TYPES.has(type))) {
+      return {
+        label: "JSON-LD type",
+        points: 22,
+        max: 30,
+        detail: `${prefix} Types: ${types.join(", ")}. Add Article, BlogPosting, or NewsArticle.`,
+      };
+    }
+    if (types.length > 0) {
+      return {
+        label: "JSON-LD type",
+        points: 14,
+        max: 30,
+        detail: `${prefix} Types: ${types.join(", ")}. Add Article, BlogPosting, or NewsArticle.`,
+      };
+    }
+    return {
+      label: "JSON-LD type",
+      points: 0,
+      max: 30,
+      detail: `${prefix} No JSON-LD types found. An article should use Article, BlogPosting, or NewsArticle.`,
+    };
+  }
+
+  if (types.some((type) => isGeneralPageSchemaType(type))) {
+    return {
+      label: "JSON-LD type",
+      points: 30,
+      max: 30,
+      detail: `${prefix} Page types: ${types.join(", ")}.`,
+    };
+  }
+  if (types.some((type) => type === "BreadcrumbList" || isArticleSchemaType(type))) {
+    return {
+      label: "JSON-LD type",
+      points: 22,
+      max: 30,
+      detail: `${prefix} Types: ${types.join(", ")}. A WebPage, Product, SoftwareApplication, or FAQPage type would match this page more closely.`,
+    };
   }
   if (types.length > 0) {
-    return { label: "JSON-LD type", points: 14, max: 30, detail: `Types: ${types.join(", ")}.` };
+    return {
+      label: "JSON-LD type",
+      points: 14,
+      max: 30,
+      detail: `${prefix} Types: ${types.join(", ")}.`,
+    };
   }
-  return { label: "JSON-LD type", points: 0, max: 30, detail: "No JSON-LD types found." };
+  return {
+    label: "JSON-LD type",
+    points: 0,
+    max: 30,
+    detail: `${prefix} No JSON-LD types found. Add WebPage, Product, SoftwareApplication, or another type that matches the page.`,
+  };
+}
+
+function namedPublisher(html: HtmlReport): boolean {
+  if (html.publisher) return true;
+  if (html.pageType.id === "article") return false;
+  return html.jsonLdTypes.some((type) => isHomepageEntityType(type) || type === "Product" || type === "SoftwareApplication");
 }
 
 function attributionPoints(html: HtmlReport): ScoreBreakdown {
   let points = 0;
   const parts: string[] = [];
-  if (html.author) {
-    points += 12;
-    parts.push("author");
+  if (html.pageType.id === "article") {
+    if (html.author) {
+      points += 12;
+      parts.push("author");
+    }
+    if (html.publisher) {
+      points += 8;
+      parts.push("publisher");
+    }
+    if (html.sameAs) {
+      points += 5;
+      parts.push("sameAs");
+    }
+    return {
+      label: "Attribution",
+      points,
+      max: 25,
+      detail: parts.length ? `Found ${parts.join(", ")}.` : "No author, publisher, or sameAs in JSON-LD.",
+    };
   }
-  if (html.publisher) {
-    points += 8;
-    parts.push("publisher");
+
+  if (namedPublisher(html)) {
+    points += 12;
+    parts.push(html.publisher ? "publisher" : "organization");
   }
   if (html.sameAs) {
-    points += 5;
+    points += 8;
     parts.push("sameAs");
+  }
+  if (html.author) {
+    points += 5;
+    parts.push("author");
   }
   return {
     label: "Attribution",
     points,
     max: 25,
-    detail: parts.length ? `Found ${parts.join(", ")}.` : "No author, publisher, or sameAs in JSON-LD.",
+    detail: parts.length
+      ? `Found ${parts.join(", ")}. Detected page type: ${html.pageType.label}.`
+      : `No publisher, organization, or sameAs in JSON-LD. Detected page type: ${html.pageType.label}.`,
   };
 }
 
 function datePoints(html: HtmlReport): ScoreBreakdown {
   const published = html.datePublished || Boolean(html.publishedTime) || html.hasTimeElement;
   const modified = html.dateModified || Boolean(html.modifiedTime);
+  if (html.pageType.id !== "article") {
+    const found = published || modified
+      ? ` A date signal is present, and it is optional for this page type.`
+      : "";
+    return {
+      label: "Dates",
+      points: 20,
+      max: 20,
+      detail: `Publish date is not required on ${html.pageType.label}.${found}`,
+    };
+  }
   let points = 0;
   if (published) points += 12;
   if (modified) points += 8;
@@ -373,7 +507,18 @@ export function scoreAudit(input: {
       ];
 
   const entityParts = readable && html
-    ? [typePoints(html), attributionPoints(html), datePoints(html), llmsPoints(input.llmsTxt, input.llmsFullTxt)]
+    ? [
+        {
+          label: "Detected page type",
+          points: 0,
+          max: 0,
+          detail: `${html.pageType.label}. ${html.pageType.reason} ${schemaChecksFor(html.pageType)}`,
+        },
+        typePoints(html),
+        attributionPoints(html),
+        datePoints(html),
+        llmsPoints(input.llmsTxt, input.llmsFullTxt),
+      ]
     : [
         unavailable("JSON-LD type", 30, "Page HTML was not readable."),
         unavailable("Attribution", 25, "Page HTML was not readable."),
@@ -403,8 +548,8 @@ export function scoreAudit(input: {
 
   const entitySummary = readable && html
     ? html.jsonLdTypes.length
-      ? `JSON-LD: ${html.jsonLdTypes.slice(0, 6).join(", ")}. ${input.llmsTxt.valid ? "llms.txt is present." : "llms.txt is missing."}`
-      : `No JSON-LD types. ${input.llmsTxt.valid ? "llms.txt is present." : "llms.txt is missing."}`
+      ? `Detected page type: ${html.pageType.label}. JSON-LD: ${html.jsonLdTypes.slice(0, 6).join(", ")}. ${input.llmsTxt.valid ? "llms.txt is present." : "llms.txt is missing."}`
+      : `Detected page type: ${html.pageType.label}. No JSON-LD types. ${input.llmsTxt.valid ? "llms.txt is present." : "llms.txt is missing."}`
     : `Schema was not read from the page. ${llmsPoints(input.llmsTxt, input.llmsFullTxt).detail}`;
 
   const citabilitySummary = readable && html
@@ -601,23 +746,71 @@ function buildRecommendations(input: {
     });
   }
 
-  if (html && html.jsonLdTypes.length === 0) {
-    drafts.push({
-      rank: 20,
-      priority: "medium",
-      title: "Add Article JSON-LD with a clear type",
-      detail: `No JSON-LD types were found on ${input.normalizedUrl}. Add Article, NewsArticle, or BlogPosting, and include author, publisher, datePublished, and dateModified.`,
-    });
-  } else if (html && !html.author) {
-    drafts.push({
-      rank: 22,
-      priority: "medium",
-      title: "Name an author in the structured data",
-      detail: `JSON-LD types found: ${html.jsonLdTypes.join(", ")}. None of the blocks include an author. A Person or Organization author makes the page a clearer entity.`,
-    });
+  if (html && html.pageType.id === "homepage") {
+    const hasHomepageEntity =
+      html.jsonLdTypes.some((type) => isHomepageEntityType(type)) ||
+      (html.jsonLdTypes.includes("WebSite") && html.publisher);
+    if (!hasHomepageEntity) {
+      drafts.push({
+        rank: 20,
+        priority: "medium",
+        title: "Add Organization JSON-LD for the homepage",
+        detail: `Detected page type: Homepage. ${
+          html.jsonLdTypes.length
+            ? `JSON-LD types found: ${html.jsonLdTypes.join(", ")}.`
+            : `No JSON-LD types were found on ${input.normalizedUrl}.`
+        } Add Organization, Person, or LocalBusiness, and include name, url, logo, and sameAs. Article schema and a publish date are not required on a homepage.`,
+      });
+    }
+  } else if (html && html.pageType.id === "article") {
+    if (html.jsonLdTypes.length === 0) {
+      drafts.push({
+        rank: 20,
+        priority: "medium",
+        title: "Add Article JSON-LD with a clear type",
+        detail: `Detected page type: Article / Blog Post. No JSON-LD types were found on ${input.normalizedUrl}. Add Article, NewsArticle, or BlogPosting, and include author, publisher, datePublished, and dateModified.`,
+      });
+    } else if (!html.jsonLdTypes.some((type) => isArticleSchemaType(type))) {
+      drafts.push({
+        rank: 20,
+        priority: "medium",
+        title: "Add Article JSON-LD with a clear type",
+        detail: `Detected page type: Article / Blog Post. JSON-LD types found: ${html.jsonLdTypes.join(", ")}. Add Article, NewsArticle, or BlogPosting, and include author, publisher, datePublished, and dateModified.`,
+      });
+    } else if (!html.author) {
+      drafts.push({
+        rank: 22,
+        priority: "medium",
+        title: "Name an author in the structured data",
+        detail: `JSON-LD types found: ${html.jsonLdTypes.join(", ")}. None of the blocks include an author. A Person or Organization author makes the page a clearer entity.`,
+      });
+    }
+  } else if (html) {
+    if (html.jsonLdTypes.length === 0) {
+      drafts.push({
+        rank: 20,
+        priority: "medium",
+        title: "Add JSON-LD that matches this page",
+        detail: `Detected page type: ${html.pageType.label}. No JSON-LD types were found on ${input.normalizedUrl}. Add WebPage, Product, SoftwareApplication, FAQPage, or another type that matches the page, and name the publisher or brand. Article schema and a publish date are not required.`,
+      });
+    } else if (!html.jsonLdTypes.some((type) => isGeneralPageSchemaType(type))) {
+      drafts.push({
+        rank: 20,
+        priority: "medium",
+        title: "Add JSON-LD that matches this page",
+        detail: `Detected page type: ${html.pageType.label}. JSON-LD types found: ${html.jsonLdTypes.join(", ")}. Add WebPage, Product, SoftwareApplication, or FAQPage so the schema matches a landing or tool page.`,
+      });
+    } else if (!namedPublisher(html)) {
+      drafts.push({
+        rank: 22,
+        priority: "medium",
+        title: "Name a publisher or brand in the structured data",
+        detail: `JSON-LD types found: ${html.jsonLdTypes.join(", ")}. None of the blocks name a publisher or organization. That makes the page a clearer entity.`,
+      });
+    }
   }
 
-  if (html && !html.datePublished && !html.publishedTime && !html.hasTimeElement) {
+  if (html && html.pageType.id === "article" && !html.datePublished && !html.publishedTime && !html.hasTimeElement) {
     drafts.push({
       rank: 24,
       priority: "medium",
@@ -729,7 +922,7 @@ function buildRecommendations(input: {
     });
   }
 
-  if (html && html.datePublished && !html.dateModified && !html.modifiedTime) {
+  if (html && html.pageType.id === "article" && html.datePublished && !html.dateModified && !html.modifiedTime) {
     drafts.push({
       rank: 54,
       priority: "quick_win",

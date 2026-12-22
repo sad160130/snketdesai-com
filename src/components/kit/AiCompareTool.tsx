@@ -9,6 +9,7 @@ import {
   htmlFetchCallout,
   pageBlockReason,
   pillarDeltaLabel,
+  publishDateLabel,
   type ComparisonReport,
   type CrawlerDiff,
   type GapImpact,
@@ -210,6 +211,11 @@ function CompareResults({
   }
 
   const metrics: { label: string; yours: string; competitor: string }[] = [
+    {
+      label: "Detected page type",
+      yours: yours.html?.pageType.label ?? yours.pageType.label,
+      competitor: competitor.html?.pageType.label ?? competitor.pageType.label,
+    },
     { label: "Visible words", yours: htmlText(yours, (html) => String(html.wordCount)), competitor: htmlText(competitor, (html) => String(html.wordCount)) },
     {
       label: "Headings",
@@ -244,8 +250,8 @@ function CompareResults({
     { label: "Author", yours: htmlText(yours, (html) => (html.author ? "Present" : "Missing")), competitor: htmlText(competitor, (html) => (html.author ? "Present" : "Missing")) },
     {
       label: "Publish date",
-      yours: htmlText(yours, (html) => (html.datePublished || html.publishedTime || html.hasTimeElement ? "Present" : "Missing")),
-      competitor: htmlText(competitor, (html) => (html.datePublished || html.publishedTime || html.hasTimeElement ? "Present" : "Missing")),
+      yours: htmlText(yours, (html) => publishDateLabel(html)),
+      competitor: htmlText(competitor, (html) => publishDateLabel(html)),
     },
   ];
 
@@ -260,6 +266,9 @@ function CompareResults({
           <ScoreBlock label="Your URL" score={yours.scores.overall} host={hostLabel(yours.normalizedUrl)} partial={yours.scores.partial} />
           <ScoreBlock label="Competitor" score={competitor.scores.overall} host={hostLabel(competitor.normalizedUrl)} partial={competitor.scores.partial} />
         </div>
+        <p className="mt-4 text-sm leading-relaxed text-ink-soft">
+          Detected page type: you {yours.pageType.label}, competitor {competitor.pageType.label}. Schema and date checks follow each page type.
+        </p>
         <p className="mt-4 inline-flex rounded-full border border-line-strong px-3 py-1 text-sm font-semibold text-ink">
           Delta {report.scoreDelta > 0 ? `+${report.scoreDelta}` : report.scoreDelta}
         </p>

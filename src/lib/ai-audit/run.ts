@@ -8,6 +8,7 @@ import {
   analyzeHtml,
 } from "@/lib/ai-audit/html";
 import { analyzeLlms } from "@/lib/ai-audit/llms";
+import { detectPageType } from "@/lib/ai-audit/page-type";
 import { blankCrawlers, evaluateCrawlers, pathOf } from "@/lib/ai-audit/robots";
 import { scoreAudit } from "@/lib/ai-audit/score";
 import type { AuditReport, CrawlerCheck, PageReport } from "@/lib/ai-audit/types";
@@ -86,11 +87,21 @@ export async function runAudit(url: URL, input: string): Promise<AuditReport> {
         metaGooglebot: null,
         publishedTime: null,
         modifiedTime: null,
+        ogType: null,
       };
   const xRobotsTag = pageFetch.headerText("x-robots-tag");
   const finalUrl = pageFetch.finalUrl;
   let note = pageNote(pageFetch.status, pageFetch.error, readable, htmlDocument);
   const html = readable ? analyzeHtml(pageFetch.body, finalUrl ?? url.href) : null;
+  const pageType =
+    html?.pageType ??
+    detectPageType({
+      url: finalUrl ?? url.href,
+      ogType: null,
+      jsonLdTypes: [],
+      articlePresent: false,
+      hasDateSignal: false,
+    });
   if (readable && html?.likelyChallenge) {
     note = "The HTML looks like a bot challenge or access wall, not the article. Content scores describe that response, not a confirmed article.";
   }
@@ -159,6 +170,7 @@ export async function runAudit(url: URL, input: string): Promise<AuditReport> {
     robots,
     llms: { llmsTxt, llmsFullTxt },
     page,
+    pageType,
     html,
   };
 }

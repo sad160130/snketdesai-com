@@ -214,7 +214,7 @@ describe("html and score", () => {
       description: "A concise explanation of why a fetch is not the same thing as a citation in AI search answers.",
     };
     const scored = scoreAudit({
-      normalizedUrl: page.finalUrl,
+      normalizedUrl: page.finalUrl ?? page.requestedUrl,
       robots,
       llmsTxt: {
         url: "https://example.com/llms.txt",
@@ -259,8 +259,181 @@ describe("html and score", () => {
     });
     assert.equal(EM_DASH.test(markdown), false);
     assert.match(markdown, /Snket Desai, Director of SEO, Spot Easy/);
+    assert.match(markdown, /Detected page type: Article \/ Blog Post/);
+  });
+
+  it("scores a homepage on Organization schema without an Article or publish-date penalty", () => {
+    const homepageHtml = `<!doctype html>
+      <html><head>
+        <title>Example</title>
+        <meta name="description" content="Example builds local tools for operators who need a clear answer in the first HTML response.">
+        <link rel="canonical" href="https://example.com/">
+        <meta property="og:type" content="website">
+        <script type="application/ld+json">
+          {"@context":"https://schema.org","@type":"Organization","name":"Example","url":"https://example.com/","sameAs":"https://www.linkedin.com/company/example"}
+        </script>
+      </head><body>
+        <main>
+          <h1>Example</h1>
+          <p>Example ships a public homepage that names the organization and links to the product pages a crawler should fetch next.</p>
+        </main>
+      </body></html>`;
+    const analyzed = analyzeHtml(homepageHtml, "https://example.com/");
+    assert.equal(analyzed.pageType.id, "homepage");
+    const scored = scoreFixture("https://example.com/", "/", analyzed, "Example", "Example builds local tools for operators who need a clear answer in the first HTML response.");
+    const entity = scored.categories.find((category) => category.id === "entity");
+    const type = entity?.breakdown.find((item) => item.label === "JSON-LD type");
+    const dates = entity?.breakdown.find((item) => item.label === "Dates");
+    const detected = entity?.breakdown.find((item) => item.label === "Detected page type");
+    assert.equal(type?.points, 30);
+    assert.equal(dates?.points, 20);
+    assert.match(dates?.detail ?? "", /not required/);
+    assert.match(detected?.detail ?? "", /Homepage/);
+    assert.match(entity?.summary ?? "", /Detected page type: Homepage/);
+    const titles = scored.recommendations.map((item) => item.title).join(" ");
+    assert.doesNotMatch(titles, /Article JSON-LD/);
+    assert.doesNotMatch(titles, /publish date/);
+    for (const item of scored.recommendations) {
+      assert.equal(EM_DASH.test(item.title + item.detail), false);
+    }
+  });
+
+  it("still requires Article schema and a publish date on a blog post", () => {
+    const articleHtml = `<!doctype html>
+      <html><head>
+        <title>Fetched and cited</title>
+        <meta name="description" content="A concise explanation of why a fetch is not the same thing as a citation in AI search answers.">
+        <link rel="canonical" href="https://example.com/blog/fetched-and-cited">
+        <meta property="og:type" content="article">
+      </head><body>
+        <main><article>
+          <h1>Fetched and cited</h1>
+          <p>Models can fetch a page and still fail to cite it when the first HTML response is thin or unstructured for readers.</p>
+        </article></main>
+      </body></html>`;
+    const analyzed = analyzeHtml(articleHtml, "https://example.com/blog/fetched-and-cited");
+    assert.equal(analyzed.pageType.id, "article");
+    const scored = scoreFixture(
+      "https://example.com/blog/fetched-and-cited",
+      "/blog/fetched-and-cited",
+      analyzed,
+      "Fetched and cited",
+      "A concise explanation of why a fetch is not the same thing as a citation in AI search answers.",
+    );
+    const entity = scored.categories.find((category) => category.id === "entity");
+    const type = entity?.breakdown.find((item) => item.label === "JSON-LD type");
+    const dates = entity?.breakdown.find((item) => item.label === "Dates");
+    assert.equal(type?.points, 0);
+    assert.equal(dates?.points, 0);
+    const titles = scored.recommendations.map((item) => item.title);
+    assert.ok(titles.includes("Add Article JSON-LD with a clear type"));
+    assert.ok(titles.includes("Add a visible publish date"));
+  });
+
+  it("does not penalize a general landing page for missing Article schema or a publish date", () => {
+    const landingHtml = `<!doctype html>
+      <html><head>
+        <title>Pricing</title>
+        <meta name="description" content="Pricing for the Example toolkit, with the plan names and limits a buyer can quote from the first HTML.">
+        <link rel="canonical" href="https://example.com/pricing">
+        <meta property="og:type" content="website">
+        <script type="application/ld+json">
+          {"@context":"https://schema.org","@type":"WebPage","name":"Pricing","publisher":{"@type":"Organization","name":"Example"}}
+        </script>
+      </head><body>
+        <main>
+          <h1>Pricing</h1>
+          <p>The pricing page lists the plans, the seat limits, and the support window so a model can quote a specific offer.</p>
+        </main>
+      </body></html>`;
+    const analyzed = analyzeHtml(landingHtml, "https://example.com/pricing");
+    assert.equal(analyzed.pageType.id, "other");
+    const scored = scoreFixture(
+      "https://example.com/pricing",
+      "/pricing",
+      analyzed,
+      "Pricing",
+      "Pricing for the Example toolkit, with the plan names and limits a buyer can quote from the first HTML.",
+    );
+    const entity = scored.categories.find((category) => category.id === "entity");
+    const type = entity?.breakdown.find((item) => item.label === "JSON-LD type");
+    const dates = entity?.breakdown.find((item) => item.label === "Dates");
+    assert.equal(type?.points, 30);
+    assert.equal(dates?.points, 20);
+    const titles = scored.recommendations.map((item) => item.title).join(" ");
+    assert.doesNotMatch(titles, /Article JSON-LD/);
+    assert.doesNotMatch(titles, /publish date/);
   });
 });
+
+function scoreFixture(
+  url: string,
+  path: string,
+  analyzed: HtmlReport,
+  title: string,
+  description: string,
+) {
+  const robots: RobotsReport = {
+    url: "https://example.com/robots.txt",
+    httpStatus: 200,
+    found: true,
+    error: null,
+    sitemaps: [],
+    testedPath: path,
+    searchBots: evaluateCrawlers("User-agent: *\nAllow: /\n", new URL(url)).bots.filter((bot) => bot.category === "search"),
+    trainingBots: evaluateCrawlers("User-agent: GPTBot\nDisallow: /\nUser-agent: *\nAllow: /\n", new URL(url)).bots.filter(
+      (bot) => bot.category === "training",
+    ),
+  };
+  const page: PageReport = {
+    requestedUrl: url,
+    finalUrl: url,
+    httpStatus: 200,
+    redirectCount: 0,
+    responseTimeMs: 120,
+    contentType: "text/html",
+    truncated: false,
+    error: null,
+    note: null,
+    readable: true,
+    xRobotsTag: null,
+    metaRobots: "index, follow",
+    metaGooglebot: null,
+    directives: { noindex: false, nosnippet: false, noai: false, noimageai: false, maxSnippet: null },
+    canonical: url,
+    canonicalMatches: true,
+    title,
+    description,
+  };
+  return scoreAudit({
+    normalizedUrl: url,
+    robots,
+    llmsTxt: {
+      url: "https://example.com/llms.txt",
+      httpStatus: 404,
+      contentType: null,
+      valid: false,
+      soft404: false,
+      lineCount: 0,
+      linkCount: 0,
+      h1: null,
+      error: null,
+    },
+    llmsFullTxt: {
+      url: "https://example.com/llms-full.txt",
+      httpStatus: 404,
+      contentType: null,
+      valid: false,
+      soft404: false,
+      lineCount: 0,
+      linkCount: 0,
+      h1: null,
+      error: null,
+    },
+    page,
+    html: analyzed,
+  });
+}
 
 function fakeReport(
   scored: ReturnType<typeof scoreAudit>,
@@ -309,6 +482,7 @@ function fakeReport(
       },
     },
     page,
+    pageType: html.pageType,
     html,
   };
 }
