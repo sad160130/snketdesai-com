@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { CRAWLERS } from "./crawlers";
 import { blockedSideLabel, buildComparison, comparisonToMarkdown, htmlFetchCallout, pillarDeltaLabel } from "./compare";
 import { sameAuditPage } from "./identity";
+import { detectPageType } from "./page-type";
 import type { AuditReport, CrawlerCheck, CrawlerStatus, HtmlReport, LlmsFileReport, PageReport, ScoreCategory } from "./types";
 
 const EM_DASH = new RegExp(String.fromCharCode(0x2014));
@@ -48,6 +49,12 @@ function html(partial: Partial<HtmlReport> = {}): HtmlReport {
     likelyJsShell: false,
     likelyChallenge: false,
     scriptCount: 1,
+    ogType: "article",
+    pageType: {
+      id: "article",
+      label: "Article / Blog Post",
+      reason: "JSON-LD includes Article.",
+    },
     jsonLdTypes: ["Article", "Person"],
     jsonLdBlocks: 1,
     jsonLdParseErrors: 0,
@@ -173,6 +180,16 @@ function report(options: {
       llmsFullTxt: { ...llms(false), url: "https://example.com/llms-full.txt" },
     },
     page,
+    pageType:
+      options.html === null
+        ? detectPageType({
+            url: options.url,
+            ogType: null,
+            jsonLdTypes: [],
+            articlePresent: false,
+            hasDateSignal: false,
+          })
+        : (options.html ?? html()).pageType,
     html: options.html === undefined ? html() : options.html,
   };
 }
@@ -223,6 +240,52 @@ describe("competitor diff", () => {
       assert.equal(EM_DASH.test(gap.title + gap.detail), false);
     }
     assert.match(markdown, /Snket Desai, Director of SEO, Spot Easy/);
+    assert.match(markdown, /Detected page type/);
+  });
+
+  it("does not treat a missing publish date as a gap when both pages are homepages", () => {
+    const homepageType = {
+      id: "homepage" as const,
+      label: "Homepage",
+      reason: "The URL path is the site root, so this audit treats the page as a homepage.",
+    };
+    const yours = report({
+      url: "https://example.com/",
+      score: 70,
+      html: html({
+        pageType: homepageType,
+        ogType: "website",
+        jsonLdTypes: ["Organization"],
+        datePublished: false,
+        publishedTime: null,
+        hasTimeElement: false,
+      }),
+    });
+    const competitor = report({
+      url: "https://competitor.example/",
+      score: 72,
+      html: html({
+        pageType: homepageType,
+        ogType: "website",
+        jsonLdTypes: ["Organization", "WebSite"],
+        datePublished: true,
+        publishedTime: "2026-12-01",
+        hasTimeElement: true,
+      }),
+    });
+    const comparison = buildComparison(yours, competitor);
+    assert.equal(
+      comparison.priorityGaps.some((gap) => gap.title.includes("publish date")),
+      false,
+    );
+    const markdown = comparisonToMarkdown(comparison, {
+      columnTitle: "Why What's Fetched Isn't Always Cited In AI Search",
+      columnHref: "https://www.mediapost.com/publications/article/420087/why-whats-fetched-isnt-always-cited-in-ai-sear.html",
+      toolUrl: "https://www.snketdesai.com/ai-search-measurement-kit",
+    });
+    assert.match(markdown, /Detected page type: you Homepage; competitor Homepage/);
+    assert.match(markdown, /Publish date: you Not required/);
+    assert.equal(EM_DASH.test(markdown), false);
   });
 
   it("calls an equal overall score a tie", () => {

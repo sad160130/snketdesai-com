@@ -1,3 +1,4 @@
+import { detectPageType } from "@/lib/ai-audit/page-type";
 import type { DirectiveReport, HtmlReport } from "@/lib/ai-audit/types";
 
 const NAMED_ENTITIES: Record<string, string> = {
@@ -150,6 +151,7 @@ export function readPageMeta(html: string): {
   metaGooglebot: string | null;
   publishedTime: string | null;
   modifiedTime: string | null;
+  ogType: string | null;
 } {
   return {
     title: readTitle(html),
@@ -159,6 +161,7 @@ export function readPageMeta(html: string): {
     metaGooglebot: readMeta(html, "googlebot", "name"),
     publishedTime: readMeta(html, "article:published_time", "property"),
     modifiedTime: readMeta(html, "article:modified_time", "property"),
+    ogType: readMeta(html, "og:type", "property"),
   };
 }
 
@@ -313,6 +316,16 @@ export function analyzeHtml(html: string, finalUrl: string): HtmlReport {
   const conciseParagraphCount = paragraphs.filter((count) => count >= 20 && count <= 80).length;
   const links = externalHosts(visible, finalUrl);
   const meta = readPageMeta(source);
+  const hasTimeElement = /<time\b/i.test(visible);
+  const pageType = detectPageType({
+    url: finalUrl,
+    ogType: meta.ogType,
+    jsonLdTypes: json.flags.types,
+    articlePresent,
+    hasDateSignal: Boolean(
+      json.flags.datePublished || json.flags.dateModified || meta.publishedTime || meta.modifiedTime || hasTimeElement,
+    ),
+  });
 
   return {
     wordCount,
@@ -325,6 +338,8 @@ export function analyzeHtml(html: string, finalUrl: string): HtmlReport {
     likelyJsShell,
     likelyChallenge,
     scriptCount,
+    ogType: meta.ogType,
+    pageType,
     jsonLdTypes: json.flags.types,
     jsonLdBlocks: json.blocks,
     jsonLdParseErrors: json.errors,
@@ -337,7 +352,7 @@ export function analyzeHtml(html: string, finalUrl: string): HtmlReport {
     tableCount: (visible.match(/<table\b/gi) ?? []).length,
     externalDomains: links.hosts,
     externalDomainCount: links.count,
-    hasTimeElement: /<time\b/i.test(visible),
+    hasTimeElement,
     publishedTime: meta.publishedTime,
     modifiedTime: meta.modifiedTime,
     paragraphCount: paragraphs.length,

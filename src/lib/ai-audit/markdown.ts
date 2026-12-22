@@ -40,6 +40,7 @@ export function auditToMarkdown(
     "",
     `URL: ${report.normalizedUrl}`,
     `Audited: ${report.fetchedAt}`,
+    `Detected page type: ${report.pageType.label}. ${report.pageType.reason}`,
     `Overall AI Citability Readiness Score: ${report.scores.overall}/100${report.scores.partial ? " (incomplete)" : ""}`,
     "",
   ];
@@ -110,6 +111,8 @@ export function auditToMarkdown(
       `- H2 count: ${html.h2Count}`,
       `- H3 count: ${html.h3Count}`,
       `- main: ${yn(html.mainPresent)}. article: ${yn(html.articlePresent)}`,
+      `- Detected page type: ${html.pageType.label}`,
+      `- Open Graph og:type: ${html.ogType ?? "none"}`,
       `- JSON-LD types: ${html.jsonLdTypes.length ? html.jsonLdTypes.join(", ") : "none"}`,
       `- JSON-LD author: ${yn(html.author)}. publisher: ${yn(html.publisher)}. sameAs: ${yn(html.sameAs)}`,
       `- JSON-LD datePublished: ${yn(html.datePublished)}. dateModified: ${yn(html.dateModified)}`,

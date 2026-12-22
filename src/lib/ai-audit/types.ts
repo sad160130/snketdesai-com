@@ -65,6 +65,14 @@ export type PageReport = {
   description: string | null;
 };
 
+export type PageTypeId = "homepage" | "article" | "other";
+
+export type PageTypeReport = {
+  id: PageTypeId;
+  label: string;
+  reason: string;
+};
+
 export type HtmlReport = {
   wordCount: number;
   mainPresent: boolean;
@@ -76,6 +84,8 @@ export type HtmlReport = {
   likelyJsShell: boolean;
   likelyChallenge: boolean;
   scriptCount: number;
+  ogType: string | null;
+  pageType: PageTypeReport;
   jsonLdTypes: string[];
   jsonLdBlocks: number;
   jsonLdParseErrors: number;
@@ -145,6 +155,7 @@ export type AuditReport = {
     llmsFullTxt: LlmsFileReport;
   };
   page: PageReport;
+  pageType: PageTypeReport;
   html: HtmlReport | null;
 };
 
