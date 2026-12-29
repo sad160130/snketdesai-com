@@ -175,6 +175,40 @@ function visibleDocument(html: string): string {
     .replace(/<template\b[^>]*>[\s\S]*?<\/template>/gi, " ");
 }
 
+function dropTagBlocks(html: string, tag: string): string {
+  return html.replace(new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?<\\/${tag}>`, "gi"), " ");
+}
+
+function sliceNamed(html: string, tag: string): string | null {
+  const open = new RegExp(`<${tag}\\b[^>]*>`, "i").exec(html);
+  if (!open || open.index === undefined) return null;
+  const start = open.index + open[0].length;
+  const re = new RegExp(`<(/?)${tag}\\b[^>]*>`, "gi");
+  re.lastIndex = start;
+  let depth = 1;
+  let found: RegExpExecArray | null;
+  while ((found = re.exec(html))) {
+    if (found[1]) depth -= 1;
+    else depth += 1;
+    if (depth === 0) return html.slice(start, found.index);
+  }
+  return html.slice(start);
+}
+
+/** Main article HTML, without nav, header, footer, or language sidebars. */
+export function mainContentHtml(html: string): string {
+  const visible = visibleDocument(html);
+  const withoutChrome = ["nav", "header", "footer", "aside"].reduce(
+    (current, tag) => dropTagBlocks(current, tag),
+    visible,
+  );
+  const main = sliceNamed(withoutChrome, "main");
+  if (main && countWords(textOf(main)) >= 20) return main;
+  const article = sliceNamed(withoutChrome, "article");
+  if (article && countWords(textOf(article)) >= 20) return article;
+  return withoutChrome;
+}
+
 function textOf(fragment: string): string {
   return decodeEntities(fragment.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
 }
@@ -310,11 +344,12 @@ export function analyzeHtml(html: string, finalUrl: string): HtmlReport {
     );
 
   const json = extractJsonLd(source);
-  const paragraphs = [...visible.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
+  const content = mainContentHtml(source);
+  const paragraphs = [...content.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
     .map((match) => countWords(textOf(match[1] ?? "")))
     .filter((count) => count > 0);
   const conciseParagraphCount = paragraphs.filter((count) => count >= 20 && count <= 80).length;
-  const links = externalHosts(visible, finalUrl);
+  const links = externalHosts(content, finalUrl);
   const meta = readPageMeta(source);
   const hasTimeElement = /<time\b/i.test(visible);
   const pageType = detectPageType({
@@ -348,8 +383,8 @@ export function analyzeHtml(html: string, finalUrl: string): HtmlReport {
     dateModified: json.flags.dateModified,
     publisher: json.flags.publisher,
     sameAs: json.flags.sameAs,
-    listCount: (visible.match(/<(?:ul|ol)\b/gi) ?? []).length,
-    tableCount: (visible.match(/<table\b/gi) ?? []).length,
+    listCount: (content.match(/<(?:ul|ol)\b/gi) ?? []).length,
+    tableCount: (content.match(/<table\b/gi) ?? []).length,
     externalDomains: links.hosts,
     externalDomainCount: links.count,
     hasTimeElement,

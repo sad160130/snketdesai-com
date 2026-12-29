@@ -30,8 +30,8 @@ describe("passage extraction", () => {
     assert.match(result.cleanMarkdown, /## Fetched is not cited/);
     assert.doesNotMatch(result.cleanMarkdown, /Accept cookies|Copyright|window\.app/);
     assert.match(result.cleanMarkdown, /\]\(https:\/\/www\.mediapost\.com\/example\)/);
-    const ready = result.sections.find((section) => section.heading === "Fetched is not cited");
-    const fluff = result.sections.find((section) => section.heading === "Background thoughts");
+    const ready = result.sections.find((section) => section.sectionHeading === "Fetched is not cited");
+    const fluff = result.sections.find((section) => section.sectionHeading === "Background thoughts");
     assert.ok(ready);
     assert.ok(fluff);
     assert.ok(ready.score > fluff.score);
@@ -49,6 +49,10 @@ describe("passage extraction", () => {
         lowCitabilityCount: result.lowCitabilityCount,
         topFixes: result.topFixes,
         sections: result.sections,
+        pageType: result.pageType,
+        queryMatch: result.queryMatch,
+        citationCheck: result.citationCheck,
+        validationNote: result.validationNote,
       },
       {
         columnTitle: "Why What's Fetched Isn't Always Cited In AI Search",
@@ -66,5 +70,69 @@ describe("passage extraction", () => {
     assert.equal(result.diagnostics.jsDependencyRisk, "High");
     assert.match(result.diagnostics.jsDependencyNote, /JavaScript shell/);
     assert.equal(EM_DASH.test(result.diagnostics.jsDependencyNote), false);
+  });
+
+  it("strips edit links, splits long sections, and drops appendix lists", () => {
+    const html = `<!doctype html><html><body><main>
+      <h1>PageRank</h1>
+      <p>PageRank is an algorithm that ranks web pages by their links. It was published in 1998.</p>
+      <h2>History</h2>
+      <h3>Origins</h3>
+      <p>PageRank was developed by Larry Page and Sergey Brin at Stanford. The first paper described a link graph of the web.</p>
+      <h2>Variations</h2>
+      <p><a href="/w/index.php?title=PageRank&amp;action=edit&amp;section=4">edit</a></p>
+      <h2>See also</h2>
+      <ul><li><a href="https://en.wikipedia.org/wiki/Google">Google</a></li></ul>
+      <h2>Long chapter</h2>
+      <p>${"In the beginning God created the heaven and the earth. ".repeat(80)}</p>
+    </main></body></html>`;
+    const result = buildExtractionFromHtml(html, "https://en.wikipedia.org/wiki/PageRank");
+    assert.doesNotMatch(result.cleanMarkdown, /\[edit\]|action=edit/);
+    assert.equal(result.sections.some((section) => /see also/i.test(section.sectionHeading)), false);
+    const history = result.sections.filter((section) => section.sectionHeading === "History");
+    assert.ok(history.length >= 1);
+    assert.ok(history.some((section) => /Larry Page|Stanford|Origins/i.test(section.markdown)));
+    const long = result.sections.filter((section) => section.sectionHeading === "Long chapter");
+    assert.ok(long.length > 1);
+    assert.equal(long.every((section) => section.wordCount <= 180), true);
+    assert.equal(long.every((section) => section.verdict !== "Citation-Ready" || section.wordCount <= 180), true);
+    const variations = result.sections.find((section) => section.sectionHeading === "Variations");
+    assert.equal(variations, undefined);
+  });
+
+  it("requires a named entity and can grade against a query", () => {
+    const html = `<!doctype html><html><body><main>
+      <h2>Development</h2>
+      <p>It was developed later by a small team. The work continued for several years after the first draft.</p>
+      <h2>Definition</h2>
+      <p>PageRank is an algorithm that ranks web pages by the links pointing at them. Google used PageRank in 1998.</p>
+    </main></body></html>`;
+    const result = buildExtractionFromHtml(html, "https://example.com/pagerank", false, {
+      query: "What is PageRank?",
+      citationAnswer: "PageRank is an algorithm that ranks web pages. Source: https://example.com/pagerank",
+    });
+    const development = result.sections.find((section) => section.sectionHeading === "Development");
+    const definition = result.sections.find((section) => section.sectionHeading === "Definition");
+    assert.ok(development);
+    assert.ok(definition);
+    assert.equal(development.signals.namedEntity, false);
+    assert.equal(definition.signals.namedEntity, true);
+    assert.equal(definition.signals.attributeValue, true);
+    assert.ok((definition.queryCoverage ?? 0) >= (development.queryCoverage ?? 0));
+    assert.equal(result.queryMatch?.bestHeading, definition.heading);
+    assert.equal(result.citationCheck.urlCited, true);
+    assert.match(result.validationNote, /not a live check/i);
+  });
+
+  it("does not tell a scripture page to become a bullet list", () => {
+    const html = `<!doctype html><html><body><main>
+      <h2>Chapter 24</h2>
+      <p>And Abraham was old, and well stricken in age: and the LORD had blessed Abraham in all things. And Abraham said unto his eldest servant of his house, that ruled over all that he had, Put, I pray thee, thy hand under my thigh.</p>
+    </main></body></html>`;
+    const result = buildExtractionFromHtml(html, "https://en.wikisource.org/wiki/Bible_(King_James)/Genesis");
+    assert.equal(result.pageType.id, "scripture");
+    const chapter = result.sections.find((section) => section.sectionHeading === "Chapter 24");
+    assert.ok(chapter);
+    assert.equal(chapter.fixes.some((fix) => /bullet list/i.test(fix)), false);
   });
 });

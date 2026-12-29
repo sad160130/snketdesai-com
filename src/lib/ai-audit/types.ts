@@ -65,7 +65,14 @@ export type PageReport = {
   description: string | null;
 };
 
-export type PageTypeId = "homepage" | "article" | "other";
+export type PageTypeId =
+  | "homepage"
+  | "article"
+  | "product"
+  | "local_business"
+  | "reference"
+  | "scripture"
+  | "other";
 
 export type PageTypeReport = {
   id: PageTypeId;

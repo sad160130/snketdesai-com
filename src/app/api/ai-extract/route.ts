@@ -10,12 +10,15 @@ function jsonError(error: string, status: number) {
   return NextResponse.json({ ok: false, error }, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-async function handle(raw: string | null) {
+async function handle(raw: string | null, query: string | null, citationAnswer: string | null) {
   if (!raw || !raw.trim()) return jsonError("Enter a URL to grade.", 400);
   try {
     const url = normalizeAuditUrl(raw);
     await assertPublicUrl(url);
-    const report = await runExtraction(url, raw.trim());
+    const report = await runExtraction(url, raw.trim(), {
+      query: query?.trim() || null,
+      citationAnswer: citationAnswer?.trim() || null,
+    });
     return NextResponse.json(report, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof AuditInputError || error instanceof ExtractionFetchError) {
@@ -27,13 +30,15 @@ async function handle(raw: string | null) {
 }
 
 export async function GET(request: Request) {
-  return handle(new URL(request.url).searchParams.get("url"));
+  const params = new URL(request.url).searchParams;
+  return handle(params.get("url"), params.get("q") ?? params.get("query"), params.get("answer"));
 }
 
 export async function POST(request: Request) {
   const contentType = request.headers.get("content-type") ?? "";
   if (!contentType.includes("application/json")) {
-    return handle(new URL(request.url).searchParams.get("url"));
+    const params = new URL(request.url).searchParams;
+    return handle(params.get("url"), params.get("q") ?? params.get("query"), params.get("answer"));
   }
   let body: unknown;
   try {
@@ -41,7 +46,9 @@ export async function POST(request: Request) {
   } catch {
     return jsonError("Send a JSON body with a url field.", 400);
   }
-  const url =
-    typeof body === "object" && body !== null && "url" in body && typeof body.url === "string" ? body.url : null;
-  return handle(url);
+  const record = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : null;
+  const url = record && typeof record.url === "string" ? record.url : null;
+  const query = record && typeof record.query === "string" ? record.query : record && typeof record.q === "string" ? record.q : null;
+  const citationAnswer = record && typeof record.citationAnswer === "string" ? record.citationAnswer : null;
+  return handle(url, query, citationAnswer);
 }

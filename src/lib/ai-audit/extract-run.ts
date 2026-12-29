@@ -1,5 +1,5 @@
 import { AUDIT_DEADLINE_MS } from "@/lib/ai-audit/constants";
-import { buildExtractionFromHtml, type ExtractionReport } from "@/lib/ai-audit/extract";
+import { buildExtractionFromHtml, type ExtractionOptions, type ExtractionReport } from "@/lib/ai-audit/extract";
 import { fetchPublic } from "@/lib/ai-audit/fetch";
 import { looksLikeHtmlDocument } from "@/lib/ai-audit/html";
 
@@ -10,7 +10,7 @@ export class ExtractionFetchError extends Error {
   }
 }
 
-export async function runExtraction(url: URL, input: string): Promise<ExtractionReport> {
+export async function runExtraction(url: URL, input: string, options: ExtractionOptions = {}): Promise<ExtractionReport> {
   const deadline = AbortSignal.timeout(AUDIT_DEADLINE_MS);
   const page = await fetchPublic(url, "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1", deadline);
   if (page.error && page.status === null) {
@@ -22,7 +22,7 @@ export async function runExtraction(url: URL, input: string): Promise<Extraction
   if (!looksLikeHtmlDocument(page.contentType, page.body)) {
     throw new ExtractionFetchError("That URL did not return HTML.");
   }
-  const built = buildExtractionFromHtml(page.body, page.finalUrl ?? url.href, page.truncated);
+  const built = buildExtractionFromHtml(page.body, page.finalUrl ?? url.href, page.truncated, options);
   return {
     ok: true,
     input,

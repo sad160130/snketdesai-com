@@ -69,6 +69,7 @@ export function ToolPage({
     { href: "/", label: "Home" },
     { href: "#audit", label: "Tools" },
     { href: "#column", label: "Column" },
+    { href: "#changelog", label: "Changelog" },
     { href: "#feedback", label: "Feedback" },
   ];
 
@@ -125,6 +126,21 @@ export function ToolPage({
             </a>
             {`, ${mediaPostColumn.publication}, ${mediaPostColumn.date}.`}
           </p>
+        </Section>
+
+        <Section id="changelog" title="Changelog">
+          <p>Updated December 2026 based on feedback from an independent SEO expert review.</p>
+          <ul className="list-disc space-y-2 pl-5">
+            <li>Crawl access now scores whether the audited URL itself can be fetched. Other disallowed paths are shown as a note.</li>
+            <li>Long sections are split into passages of at most 180 words. A passage over that limit cannot be marked citation-ready.</li>
+            <li>The kit now explains that scores are structural, and it can check a pasted AI answer for the URL or a passage. It does not query live AI search engines.</li>
+            <li>Edit links, tracking parameters, and similar URL noise are removed before grading. Numbers inside URLs no longer count as facts.</li>
+            <li>Parent headings are graded with their sub-headings. See also, references, citations, and other list-only appendix sections are left out.</li>
+            <li>Passages are also checked for a named entity, an attribute with a value, and a first sentence that answers the heading.</li>
+            <li>An optional query field shows which passage best matches the question and which query terms are missing.</li>
+            <li>Outbound citation counts use links in the main content, not navigation, language sidebars, or the footer.</li>
+            <li>Advice now follows the page type, including articles, product pages, local business pages, reference articles, and scripture or source texts.</li>
+          </ul>
         </Section>
 
         <Section id="feedback" title="Feedback">

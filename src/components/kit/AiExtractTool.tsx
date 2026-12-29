@@ -80,10 +80,11 @@ function ActionButton({ children, onClick, copied }: { children: string; onClick
   );
 }
 
-function shareQuery(pagePath: string, includeModeParam: boolean, url: string): string {
+function shareQuery(pagePath: string, includeModeParam: boolean, url: string, query: string): string {
   const params = new URLSearchParams();
   if (includeModeParam) params.set("mode", "extract");
   params.set("url", url);
+  if (query.trim()) params.set("q", query.trim());
   return `${pagePath}?${params.toString()}`;
 }
 
@@ -118,7 +119,17 @@ function SectionCard({ section }: { section: PassageSection }) {
         <Signal on={section.signals.facts} label="Facts and stats" />
         <Signal on={section.signals.quotableLength} label="Quotable length" />
         <Signal on={section.signals.structured} label="List or table" />
+        <Signal on={section.signals.namedEntity} label="Named entity" />
+        <Signal on={section.signals.attributeValue} label="Attribute and value" />
+        <Signal on={section.signals.answersHeading} label="Answers heading" />
+        {section.signals.queryMatch !== null ? <Signal on={section.signals.queryMatch} label="Query match" /> : null}
       </div>
+      {section.queryCoverage !== null ? (
+        <p className="mt-3 text-xs text-ink-faint">
+          Query coverage: {section.queryCoverage} percent
+          {section.missingQueryTerms.length > 0 ? `. Missing: ${section.missingQueryTerms.join(", ")}` : "."}
+        </p>
+      ) : null}
       {section.preview ? <p className="mt-4 text-pretty text-sm leading-relaxed text-ink-soft">{section.preview}</p> : null}
       {section.fixes.length > 0 ? (
         <ul className="mt-4 space-y-2 text-sm leading-relaxed text-ink">
@@ -190,10 +201,14 @@ function ExtractResults({
           </div>
         </div>
         <p className="mt-4 text-pretty text-sm leading-relaxed text-ink-soft">{report.diagnostics.jsDependencyNote}</p>
+        <p className="mt-2 text-sm text-ink-soft">Detected page type: {report.pageType.label}.</p>
         <p className="mt-2 text-xs text-ink-faint">
           {report.citationReadyCount} citation-ready, {report.needsTighteningCount} need tightening, {report.lowCitabilityCount} low citability.
-          Content root: {report.diagnostics.contentRoot}.
+          Content root: {report.diagnostics.contentRoot}. Passages are capped at 180 words.
         </p>
+        {report.queryMatch ? <p className="mt-2 text-sm leading-relaxed text-ink">{report.queryMatch.note}</p> : null}
+        <p className="mt-2 text-sm leading-relaxed text-ink-soft">{report.citationCheck.note}</p>
+        <p className="mt-2 text-xs leading-relaxed text-ink-faint">{report.validationNote}</p>
         {report.topFixes.length > 0 ? (
           <ol className="mt-4 space-y-2 text-sm leading-relaxed text-ink">
             {report.topFixes.map((fix, index) => (
@@ -283,11 +298,13 @@ export function AiExtractTool({
   columnHref: string;
 }) {
   const [urlInput, setUrlInput] = useState("");
+  const [queryInput, setQueryInput] = useState("");
+  const [answerInput, setAnswerInput] = useState("");
   const [report, setReport] = useState<ExtractionReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  async function run(raw: string, external?: AbortSignal) {
+  async function run(raw: string, external?: AbortSignal, query = queryInput, answer = answerInput) {
     const value = raw.trim();
     if (!value) {
       setError("Enter a URL to grade.");
@@ -306,7 +323,7 @@ export function AiExtractTool({
       const response = await fetch("/api/ai-extract", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: value }),
+        body: JSON.stringify({ url: value, query: query.trim(), citationAnswer: answer.trim() }),
         signal: timeout.signal,
       });
       const data = (await response.json().catch(() => null)) as ExtractionReport | { ok: false; error: string } | null;
@@ -318,7 +335,7 @@ export function AiExtractTool({
       }
       setReport(data);
       setUrlInput(data.normalizedUrl);
-      window.history.replaceState(null, "", shareQuery(pagePath, includeModeParam, data.normalizedUrl));
+      window.history.replaceState(null, "", shareQuery(pagePath, includeModeParam, data.normalizedUrl, query));
     } catch (caught) {
       if (id !== activeRequest) return;
       if (external?.aborted) return;
@@ -334,16 +351,19 @@ export function AiExtractTool({
   runRef.current = run;
 
   useEffect(() => {
-    const initial = new URLSearchParams(window.location.search).get("url");
+    const params = new URLSearchParams(window.location.search);
+    const initial = params.get("url");
+    const initialQuery = params.get("q") ?? params.get("query") ?? "";
     if (!initial) return;
     const controller = new AbortController();
     setUrlInput(initial);
-    void runRef.current(initial, controller.signal);
+    setQueryInput(initialQuery);
+    void runRef.current(initial, controller.signal, initialQuery, "");
     return () => controller.abort();
   }, []);
 
   const share = report
-    ? `${typeof window === "undefined" ? "" : window.location.origin}${shareQuery(pagePath, includeModeParam, report.normalizedUrl)}`
+    ? `${typeof window === "undefined" ? "" : window.location.origin}${shareQuery(pagePath, includeModeParam, report.normalizedUrl, queryInput)}`
     : pagePath;
 
   return (
@@ -384,6 +404,30 @@ export function AiExtractTool({
             {loading ? "Reading..." : "Show bot view"}
           </button>
         </div>
+        <label htmlFor="extract-query" className="mt-4 block text-sm font-medium text-ink">
+          Optional query
+        </label>
+        <input
+          id="extract-query"
+          name="q"
+          type="text"
+          placeholder="What question should a passage answer?"
+          value={queryInput}
+          onChange={(event) => setQueryInput(event.target.value)}
+          className="mt-2 w-full rounded-full border border-line-strong bg-paper-raised px-4 py-3 text-base text-ink outline-none placeholder:text-ink-faint"
+        />
+        <label htmlFor="extract-answer" className="mt-4 block text-sm font-medium text-ink">
+          Optional AI answer to check
+        </label>
+        <textarea
+          id="extract-answer"
+          name="answer"
+          rows={4}
+          placeholder="Paste an AI search answer to see whether this URL or a passage appears in it."
+          value={answerInput}
+          onChange={(event) => setAnswerInput(event.target.value)}
+          className="mt-2 w-full rounded-2xl border border-line-strong bg-paper-raised px-4 py-3 text-base text-ink outline-none placeholder:text-ink-faint"
+        />
       </form>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <span className="text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-ink-faint">Examples</span>

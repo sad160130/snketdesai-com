@@ -172,18 +172,16 @@ function classify(
     return { status: "blocked", matchedRule: `Disallow: ${winner.path}` };
   }
 
+  // Access is about this URL. Other Disallow paths stay in the note, not the status.
   if (winner?.type === "allow") {
-    if (extras.length > 0) {
-      return { status: "restricted", matchedRule: `Allow: ${winner.path}${extraNote}` };
-    }
-    return { status: "allowed", matchedRule: `Allow: ${winner.path}` };
+    return { status: "allowed", matchedRule: `Allow: ${winner.path}${extraNote}` };
   }
 
   if (extras.length > 0) {
     const via = source === "wildcard" ? "Allowed via * on this path" : "Allowed on this path";
     return {
-      status: "restricted",
-      matchedRule: `${via} (also Disallow: ${extras.join(", Disallow: ")})`,
+      status: "allowed",
+      matchedRule: `${via}${extraNote}`,
     };
   }
 
