@@ -1,5 +1,7 @@
 import { AUDIT_AUTHOR } from "@/lib/ai-audit/constants";
 import { countWords, decodeEntities } from "@/lib/ai-audit/html";
+import { detectPageType } from "@/lib/ai-audit/page-type";
+import type { PageTypeReport } from "@/lib/ai-audit/types";
 
 export type JsRisk = "Low" | "Medium" | "High";
 
@@ -10,11 +12,16 @@ export type PassageSignals = {
   quotableLength: boolean;
   facts: boolean;
   structured: boolean;
+  namedEntity: boolean;
+  attributeValue: boolean;
+  answersHeading: boolean;
+  queryMatch: boolean | null;
 };
 
 export type PassageSection = {
   id: string;
   heading: string;
+  sectionHeading: string;
   level: 0 | 2 | 3;
   wordCount: number;
   score: number;
@@ -23,6 +30,24 @@ export type PassageSection = {
   preview: string;
   fixes: string[];
   markdown: string;
+  queryCoverage: number | null;
+  missingQueryTerms: string[];
+};
+
+export type CitationCheck = {
+  provided: boolean;
+  urlCited: boolean;
+  domainCited: boolean;
+  matchedPassages: string[];
+  note: string;
+};
+
+export type QueryMatchReport = {
+  query: string;
+  bestHeading: string | null;
+  bestScore: number | null;
+  missingTerms: string[];
+  note: string;
 };
 
 export type ExtractionDiagnostics = {
@@ -52,7 +77,21 @@ export type ExtractionReport = {
   topFixes: string[];
   sections: PassageSection[];
   cleanMarkdown: string;
+  pageType: PageTypeReport;
+  queryMatch: QueryMatchReport | null;
+  citationCheck: CitationCheck;
+  validationNote: string;
 };
+
+export type ExtractionOptions = {
+  query?: string | null;
+  citationAnswer?: string | null;
+};
+
+export const PASSAGE_WORD_LIMIT = 180;
+
+export const VALIDATION_NOTE =
+  "These scores grade whether a fetched passage is clean, specific, and self-contained. They are not a live check of ChatGPT, Perplexity, Gemini, or Google AI Overviews. A high score means the HTML is easier to quote. It does not prove that an AI answer cited the page. Paste an AI answer into the citation check to see whether this URL or its passages appear in that answer. Score weights are still structural. They have not been fitted to a recorded set of live AI citations.";
 
 const VOID_TAGS = new Set([
   "area",
@@ -91,6 +130,7 @@ function attr(raw: string, name: string): string | null {
 }
 
 function shouldDrop(name: string, attrs: string): boolean {
+  if (name === "html" || name === "body" || name === "main" || name === "article") return false;
   if (DROP_TAGS.has(name)) return true;
   if (/\shidden\b/i.test(attrs) || /\bhidden\s*=/.test(attrs)) return true;
   const hidden = attr(attrs, "aria-hidden");
@@ -99,6 +139,23 @@ function shouldDrop(name: string, attrs: string): boolean {
   if (/display\s*:\s*none/.test(style) || /visibility\s*:\s*hidden/.test(style)) return true;
   const marker = `${attr(attrs, "id") ?? ""} ${attr(attrs, "class") ?? ""}`.toLowerCase();
   if (/cookie|consent|gdpr|onetrust|cookiebot|cookieyes/.test(marker)) return true;
+  const tokens = marker.split(/\s+/).filter(Boolean);
+  if (
+    tokens.some(
+      (token) =>
+        token === "mw-editsection" ||
+        token === "mw-editsection-bracket" ||
+        token === "vector-toc" ||
+        token.startsWith("vector-toc-") ||
+        token === "mw-jump-link" ||
+        token === "noprint" ||
+        token === "navbox" ||
+        token === "sistersitebox" ||
+        token === "metadata",
+    )
+  ) {
+    return true;
+  }
   return false;
 }
 
@@ -162,6 +219,54 @@ function textOnly(html: string): string {
 
 function collapse(value: string): string {
   return decodeEntities(value).replace(/\s+/g, " ").trim();
+}
+
+const TRACKING_PARAMS = /^(utm_|fbclid$|gclid$|mc_cid$|mc_eid$|igshid$|ref$|ref_src$)/i;
+
+function cleanHref(href: string): string {
+  if (!href) return "";
+  try {
+    const url = new URL(href);
+    for (const key of [...url.searchParams.keys()]) {
+      if (TRACKING_PARAMS.test(key)) url.searchParams.delete(key);
+    }
+    url.hash = "";
+    return url.toString();
+  } catch {
+    return href;
+  }
+}
+
+function isNoiseHref(href: string): boolean {
+  return /[?&]action=edit\b|\/w\/index\.php\?title=.*action=edit/i.test(href);
+}
+
+function cleanLinkLabel(label: string): string {
+  const text = label.replace(/^\[|\]$/g, "").trim();
+  if (/^(edit|edit source|edit section)$/i.test(text)) return "";
+  return text;
+}
+
+export function cleanExtractedMarkdown(markdown: string): string {
+  return markdown
+    .replace(/\[\s*edit(?:\s+source)?\s*\]\([^)]+\)/gi, " ")
+    .replace(/\[\s*edit(?:\s+source)?\s*\]/gi, " ")
+    .replace(/\[(?:\d+|citation needed|note \d+)\]/gi, " ")
+    .replace(/https?:\/\/[^\s)]+[?&](?:utm_[^=\s)]+|fbclid|gclid)=[^\s)]+/gi, (url) => cleanHref(url))
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
+function visibleGradeText(body: string): string {
+  return body
+    .replace(/\[[^\]]+\]\([^)]+\)/g, " ")
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/\[(?:edit|edit source)\]/gi, " ")
+    .replace(/[#>*_`|]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 type ListFrame = { ordered: boolean; index: number };
@@ -232,8 +337,11 @@ function markdownFromHtml(html: string, baseUrl: string): string {
       if (name === "a" && links.length > 0) {
         const link = links.pop();
         if (link) {
-          const label = link.text.trim() || link.href;
-          const rendered = link.href ? `[${label}](${link.href})` : label;
+          const label = cleanLinkLabel(link.text.trim() || link.href);
+          if (!label) {
+            continue;
+          }
+          const rendered = link.href && !isNoiseHref(link.href) ? `[${label}](${link.href})` : label;
           if (inCell) cell += `${cell ? " " : ""}${rendered}`;
           else inline += `${inline && !inline.endsWith(" ") ? " " : ""}${rendered}`;
         }
@@ -286,7 +394,7 @@ function markdownFromHtml(html: string, baseUrl: string): string {
           href = hrefRaw;
         }
       }
-      links.push({ href, text: "" });
+      links.push({ href: cleanHref(href), text: "" });
       continue;
     }
     if (name === "h1" || name === "h2" || name === "h3") {
@@ -373,14 +481,61 @@ function throatClearing(text: string): boolean {
   return /^(in this|in today|let's|let us|welcome|as we|it is important|it's important|when it comes|have you ever)/i.test(text);
 }
 
-function headingOverlap(heading: string, opening: string): boolean {
-  const words = heading
+function headingTerms(heading: string): string[] {
+  return heading
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter((word) => word.length > 3);
+}
+
+function headingOverlap(heading: string, opening: string): boolean {
+  const words = headingTerms(heading);
   if (words.length === 0) return true;
   const hay = opening.toLowerCase();
   return words.filter((word) => hay.includes(word)).length >= Math.min(1, words.length);
+}
+
+function firstSentence(text: string): string {
+  return sentences(text)[0] ?? text.trim();
+}
+
+function startsWithPronoun(text: string): boolean {
+  return /^(it|they|he|she|this|that|these|those|its|their|his|her)\b/i.test(text.trim());
+}
+
+function hasNamedEntity(text: string): boolean {
+  const opening = firstSentence(text);
+  if (!opening || startsWithPronoun(opening)) return false;
+  return /\b[A-Z][A-Za-z0-9'-]{1,}\b/.test(opening);
+}
+
+function hasAttributeValue(text: string): boolean {
+  return (
+    /\b(?:is|are|was|were|means|refers to|includes|contains|has|have)\b.+\b/i.test(text) ||
+    /\b\d[\d,]*(?:\.\d+)?\s?(?:%|percent|years?|km|miles|meters|m|bn|million|billion)?\b/i.test(text) ||
+    /\b(?:in|by|from)\s+(?:1[0-9]{3}|20[0-9]{2})\b/.test(text)
+  );
+}
+
+function answersHeading(heading: string, opening: string, level: 0 | 2 | 3): boolean {
+  if (!opening || throatClearing(opening) || startsWithPronoun(opening)) return false;
+  if (level === 0) return openingWords(opening).split(/\s+/).length >= 8;
+  return headingOverlap(heading, opening) || /\b(is|are|means|refers to|includes)\b/i.test(opening);
+}
+
+function queryTerms(query: string): string[] {
+  return query
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length > 2 && !/^(the|and|for|with|from|that|this|what|when|where|which|who|how|why|does|did|are|was|were)$/.test(word));
+}
+
+function queryCoverage(query: string, text: string): { coverage: number; missing: string[] } {
+  const terms = queryTerms(query);
+  if (terms.length === 0) return { coverage: 0, missing: [] };
+  const hay = text.toLowerCase();
+  const missing = terms.filter((term) => !hay.includes(term));
+  return { coverage: Math.round(((terms.length - missing.length) / terms.length) * 100), missing };
 }
 
 function paragraphBlocks(body: string): string[] {
@@ -391,12 +546,12 @@ function paragraphBlocks(body: string): string[] {
 }
 
 function factHits(body: string): number {
-  const numbers = body.match(/\d[\d,]*(?:\.\d+)?%?/g)?.length ?? 0;
-  const money = body.match(/[$€£]\s?\d/g)?.length ?? 0;
-  const years = body.match(/\b(?:19|20)\d{2}\b/g)?.length ?? 0;
-  const links = body.match(/\]\(https?:\/\//g)?.length ?? 0;
-  const names = body.match(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+/g)?.length ?? 0;
-  return numbers + money + years + links + names;
+  const text = visibleGradeText(body);
+  const numbers = text.match(/\d[\d,]*(?:\.\d+)?%?/g)?.length ?? 0;
+  const money = text.match(/[$€£]\s?\d/g)?.length ?? 0;
+  const years = text.match(/\b(?:19|20)\d{2}\b/g)?.length ?? 0;
+  const names = text.match(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+/g)?.length ?? 0;
+  return numbers + money + years + names;
 }
 
 function hasStructure(body: string): boolean {
@@ -415,70 +570,233 @@ function fixesFor(input: {
   quotable: boolean;
   facts: boolean;
   structured: boolean;
+  namedEntity: boolean;
+  attributeValue: boolean;
+  answersHeading: boolean;
   wordCount: number;
   longest: number;
+  pageType: PageTypeReport;
 }): string[] {
   const fixes: string[] = [];
-  if (!input.answerFirst) {
-    fixes.push(`Lead with a direct answer of about 40 words right under "${input.heading}".`);
+  const narrative = input.pageType.id === "scripture";
+  const reference = input.pageType.id === "reference";
+  if (!input.answersHeading || !input.answerFirst) {
+    fixes.push(`Open "${input.heading}" with a first sentence that answers the heading and names the subject.`);
   }
-  if (!input.facts) fixes.push("Add a concrete number, date, or cited source.");
+  if (!input.namedEntity) {
+    fixes.push("Name the person, place, or thing in the first sentence instead of starting with a pronoun.");
+  }
+  if (!input.attributeValue) {
+    fixes.push("State a clear attribute and value, such as what the subject is, when it happened, or how large it is.");
+  }
+  if (!input.facts && !narrative) fixes.push("Add a concrete number, date, or named source in the visible sentence, not only in a URL.");
   if (!input.quotable && input.longest >= 160) {
-    fixes.push(`Break the ${input.longest}-word wall of text into a concise list or two short blocks.`);
+    fixes.push(
+      narrative
+        ? `Keep this narrative in shorter passages of about 40 to 180 words so one verse group can be quoted alone.`
+        : `Break the ${input.longest}-word wall of text into shorter passages of about 40 to 180 words.`,
+    );
   } else if (!input.quotable && input.wordCount < 40) {
-    fixes.push("Expand this into one self-contained paragraph of 40 to 120 words.");
+    fixes.push(
+      narrative
+        ? "Keep enough surrounding narrative that the passage can stand alone, without turning it into a marketing list."
+        : "Expand this into one self-contained paragraph of 40 to 120 words.",
+    );
   }
-  if (!input.structured) fixes.push("Turn the key points into a bullet list, numbered steps, or a small table.");
+  if (!input.structured && !narrative && !reference) {
+    if (input.pageType.id === "product") {
+      fixes.push("Put price, size, material, or availability in a short list or table.");
+    } else if (input.pageType.id === "local_business") {
+      fixes.push("Put the name, address, hours, or service area in a short list.");
+    } else {
+      fixes.push("Turn the key points into a bullet list, numbered steps, or a small table.");
+    }
+  }
   return fixes.slice(0, 2);
 }
 
-function gradeChunk(heading: string, level: 0 | 2 | 3, body: string, index: number): PassageSection {
+const APPENDIX_HEADING =
+  /^(see also|references|citations|notes|external links|bibliography|further reading|sources|relevant patents|works cited|footnotes)$/i;
+
+function isAppendixHeading(heading: string): boolean {
+  return APPENDIX_HEADING.test(heading.trim());
+}
+
+function isListOnly(body: string): boolean {
+  const lines = body
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (lines.length === 0) return true;
+  const listLines = lines.filter((line) => /^(?:- |\d+\. )/.test(line) || /^\[[^\]]+\]\([^)]+\)$/.test(line));
+  return listLines.length === lines.length;
+}
+
+function passageWords(body: string): number {
+  return countWords(visibleGradeText(body) || body);
+}
+
+function splitLongBody(body: string): string[] {
+  const words = passageWords(body);
+  if (words <= PASSAGE_WORD_LIMIT) return [body.trim()].filter(Boolean);
+  const blocks = body
+    .split(/\n{2,}/)
+    .map((block) => block.trim())
+    .filter(Boolean);
+  const passages: string[] = [];
+  let current = "";
+  const pushCurrent = () => {
+    if (current.trim()) passages.push(current.trim());
+    current = "";
+  };
+  for (const block of blocks) {
+    const blockWords = passageWords(block);
+    if (blockWords > PASSAGE_WORD_LIMIT) {
+      pushCurrent();
+      const sentencesInBlock = block.split(/(?<=[.!?])\s+/);
+      let piece = "";
+      for (const sentence of sentencesInBlock) {
+        const next = piece ? `${piece} ${sentence}` : sentence;
+        if (passageWords(next) > PASSAGE_WORD_LIMIT && piece) {
+          passages.push(piece.trim());
+          piece = sentence;
+        } else {
+          piece = next;
+        }
+      }
+      if (piece.trim()) passages.push(piece.trim());
+      continue;
+    }
+    if (blockWords === 0) continue;
+    const next = current ? `${current}\n\n${block}` : block;
+    if (passageWords(next) > PASSAGE_WORD_LIMIT && current) {
+      pushCurrent();
+      current = block;
+    } else {
+      current = next;
+    }
+  }
+  pushCurrent();
+  const capped: string[] = [];
+  for (const passage of passages.length > 0 ? passages : [body.trim()]) {
+    if (passageWords(passage) <= PASSAGE_WORD_LIMIT) {
+      capped.push(passage);
+      continue;
+    }
+    const tokens = passage.split(/\s+/).filter(Boolean);
+    let piece: string[] = [];
+    for (const token of tokens) {
+      const next = [...piece, token];
+      if (passageWords(next.join(" ")) > PASSAGE_WORD_LIMIT && piece.length > 0) {
+        capped.push(piece.join(" "));
+        piece = [token];
+      } else {
+        piece = next;
+      }
+    }
+    if (piece.length > 0) capped.push(piece.join(" "));
+  }
+  return capped;
+}
+
+function gradeChunk(
+  heading: string,
+  sectionHeading: string,
+  level: 0 | 2 | 3,
+  body: string,
+  index: number,
+  pageType: PageTypeReport,
+  query: string,
+): PassageSection {
   const markdown = level === 0 ? body.trim() : `${"#".repeat(level)} ${heading}\n\n${body.trim()}`.trim();
-  const wordCount = countWords(markdown);
-  const opening = openingWords(body);
+  const wordCount = passageWords(body);
+  const plain = visibleGradeText(body);
+  const opening = openingWords(plain);
   const openingCount = countWords(opening);
+  const namedEntity = hasNamedEntity(plain);
+  const attributeValue = hasAttributeValue(plain);
+  const headingAnswer = answersHeading(sectionHeading, opening, level);
   const answerFirst =
     wordCount > 0 &&
     !throatClearing(opening) &&
     openingCount >= 8 &&
     openingCount <= 90 &&
-    (level === 0 || headingOverlap(heading, opening) || /\b(is|are|means|refers|includes)\b/i.test(opening) || /\d/.test(opening));
+    headingAnswer;
   const paragraphs = paragraphBlocks(body);
-  const lengths = paragraphs.map((block) => countWords(block));
+  const lengths = paragraphs.map((block) => countWords(visibleGradeText(block) || block));
   const longest = lengths.reduce((max, value) => Math.max(max, value), 0);
-  const quotable = lengths.some((value) => value >= 40 && value <= 120) || (wordCount >= 40 && wordCount <= 120 && longest <= 120);
+  const quotable =
+    wordCount <= PASSAGE_WORD_LIMIT &&
+    (lengths.some((value) => value >= 40 && value <= 120) || (wordCount >= 40 && wordCount <= PASSAGE_WORD_LIMIT && longest <= PASSAGE_WORD_LIMIT));
   const structured = hasStructure(body);
-  let score = 0;
-  if (answerFirst) score += 25;
-  if (quotable) score += 25;
-  else if (lengths.some((value) => value >= 25 && value <= 150)) score += 12;
   const hits = factHits(body);
-  if (hits >= 6) score += 25;
-  else if (hits >= 3) score += 20;
-  else if (hits >= 1) score += 10;
-  if (structured) score += 25;
+  const coverage = query ? queryCoverage(query, `${sectionHeading} ${plain}`) : null;
+  let score = 0;
+  if (answerFirst) score += 15;
+  if (quotable) score += 15;
+  else if (wordCount <= PASSAGE_WORD_LIMIT && lengths.some((value) => value >= 25 && value <= 150)) score += 8;
+  if (hits >= 6) score += 15;
+  else if (hits >= 3) score += 12;
+  else if (hits >= 1) score += 6;
+  if (structured && pageType.id !== "scripture") score += 10;
+  else if (pageType.id === "scripture") score += 6;
+  if (namedEntity) score += 15;
+  if (attributeValue) score += 15;
+  if (headingAnswer) score += 15;
+  if (coverage && coverage.coverage >= 60) score += 8;
+  if (wordCount > PASSAGE_WORD_LIMIT) score = Math.min(score, 44);
+  if (!namedEntity || startsWithPronoun(opening)) score = Math.min(score, 70);
   score = Math.max(0, Math.min(100, score));
-  const verdict = wordCount === 0 ? "Low Citability / Fluff" : verdictFor(score);
+  const verdict = wordCount === 0 || wordCount > PASSAGE_WORD_LIMIT ? "Low Citability / Fluff" : verdictFor(score);
   const fixes =
     verdict === "Citation-Ready"
       ? []
-      : fixesFor({ heading, answerFirst, quotable, facts: hits >= 1, structured, wordCount, longest });
-  const preview = body.replace(/\s+/g, " ").trim().slice(0, 280);
+      : fixesFor({
+          heading: sectionHeading,
+          answerFirst,
+          quotable,
+          facts: hits >= 1,
+          structured,
+          namedEntity,
+          attributeValue,
+          answersHeading: headingAnswer,
+          wordCount,
+          longest,
+          pageType,
+        });
+  const preview = plain.slice(0, 280);
   return {
     id: `${index}-${heading.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || "section"}`,
     heading,
+    sectionHeading,
     level,
     wordCount,
-    score,
+    score: verdict === "Low Citability / Fluff" && wordCount > PASSAGE_WORD_LIMIT ? Math.min(score, 44) : score,
     verdict,
-    signals: { answerFirst, quotableLength: quotable, facts: hits >= 1, structured },
+    signals: {
+      answerFirst,
+      quotableLength: quotable,
+      facts: hits >= 1,
+      structured,
+      namedEntity,
+      attributeValue,
+      answersHeading: headingAnswer,
+      queryMatch: coverage ? coverage.coverage >= 60 : null,
+    },
     preview,
     fixes,
     markdown,
+    queryCoverage: coverage ? coverage.coverage : null,
+    missingQueryTerms: coverage ? coverage.missing : [],
   };
 }
 
-export function splitSections(markdown: string): PassageSection[] {
+export function splitSections(markdown: string, pageType?: PageTypeReport, query = ""): PassageSection[] {
+  const type = pageType ?? {
+    id: "other" as const,
+    label: "Other / General Landing or Tool Page",
+    reason: "Page type was not supplied.",
+  };
   const lines = markdown.split("\n");
   const chunks: { heading: string; level: 0 | 2 | 3; lines: string[] }[] = [
     { heading: "Intro / Lead", level: 0, lines: [] },
@@ -486,14 +804,94 @@ export function splitSections(markdown: string): PassageSection[] {
   for (const line of lines) {
     const heading = /^(#{2,3}) (.+)$/.exec(line.trim());
     if (heading) {
-      chunks.push({ heading: heading[2].trim(), level: heading[1].length === 2 ? 2 : 3, lines: [] });
+      const level = heading[1].length === 2 ? 2 : 3;
+      const label = heading[2].trim();
+      if (level === 3 && chunks[chunks.length - 1]?.level === 2) {
+        chunks[chunks.length - 1].lines.push(`### ${label}`);
+        continue;
+      }
+      chunks.push({ heading: label, level, lines: [] });
       continue;
     }
     chunks[chunks.length - 1].lines.push(line);
   }
-  return chunks
-    .map((chunk, index) => gradeChunk(chunk.heading, chunk.level, chunk.lines.join("\n").trim(), index))
-    .filter((section) => section.wordCount > 0 || section.level !== 0);
+
+  const sections: PassageSection[] = [];
+  let index = 0;
+  for (const chunk of chunks) {
+    if (isAppendixHeading(chunk.heading)) continue;
+    const body = chunk.lines.join("\n").trim();
+    if (!body && chunk.level !== 0) continue;
+    if (isAppendixHeading(chunk.heading) || (isListOnly(body) && /see also|links|references|sources/i.test(chunk.heading))) {
+      continue;
+    }
+    const passages = splitLongBody(body);
+    passages.forEach((passage, passageIndex) => {
+      const heading = passages.length > 1 ? `${chunk.heading}, passage ${passageIndex + 1}` : chunk.heading;
+      const graded = gradeChunk(heading, chunk.heading, chunk.level, passage, index, type, query);
+      if (graded.wordCount > 0 || graded.level !== 0) sections.push(graded);
+      index += 1;
+    });
+  }
+  return sections;
+}
+
+function citationCheckFor(
+  normalizedUrl: string,
+  sections: PassageSection[],
+  answer: string,
+): CitationCheck {
+  const text = answer.trim();
+  if (!text) {
+    return {
+      provided: false,
+      urlCited: false,
+      domainCited: false,
+      matchedPassages: [],
+      note: "No AI answer was pasted. Paste one to check whether this URL or a graded passage appears in that answer.",
+    };
+  }
+  let host = "";
+  try {
+    host = new URL(normalizedUrl).hostname.replace(/^www\./, "");
+  } catch {
+    host = "";
+  }
+  const hay = text.toLowerCase();
+  const urlCited = hay.includes(normalizedUrl.toLowerCase()) || (host !== "" && hay.includes(host));
+  const matchedPassages = sections
+    .filter((section) => {
+      const snippet = section.preview.slice(0, 80).toLowerCase();
+      return snippet.length >= 40 && hay.includes(snippet.slice(0, 40));
+    })
+    .map((section) => section.heading)
+    .slice(0, 8);
+  return {
+    provided: true,
+    urlCited,
+    domainCited: host !== "" && hay.includes(host),
+    matchedPassages,
+    note:
+      urlCited || matchedPassages.length > 0
+        ? "The pasted answer mentions this URL, domain, or a graded passage. This only checks the text you pasted."
+        : "The pasted answer does not mention this URL or a graded passage. That does not prove the page was never cited elsewhere.",
+  };
+}
+
+function queryMatchFor(query: string, sections: PassageSection[]): QueryMatchReport | null {
+  const trimmed = query.trim();
+  if (!trimmed) return null;
+  const ranked = [...sections].sort((a, b) => (b.queryCoverage ?? 0) - (a.queryCoverage ?? 0) || b.score - a.score);
+  const best = ranked[0];
+  return {
+    query: trimmed,
+    bestHeading: best?.heading ?? null,
+    bestScore: best?.score ?? null,
+    missingTerms: best?.missingQueryTerms ?? queryTerms(trimmed),
+    note: best
+      ? `Best passage for this query: ${best.heading}. Coverage ${best.queryCoverage ?? 0} percent.`
+      : "No passage was available to match against the query.",
+  };
 }
 
 function riskNote(risk: JsRisk): string {
@@ -506,7 +904,12 @@ function riskNote(risk: JsRisk): string {
   return "The useful text is in the first HTML response. An AI fetcher does not need JavaScript to read it.";
 }
 
-export function buildExtractionFromHtml(html: string, baseUrl: string, truncated = false): {
+export function buildExtractionFromHtml(
+  html: string,
+  baseUrl: string,
+  truncated = false,
+  options: ExtractionOptions = {},
+): {
   diagnostics: Omit<ExtractionDiagnostics, "truncated"> & { truncated: boolean };
   cleanMarkdown: string;
   sections: PassageSection[];
@@ -515,11 +918,23 @@ export function buildExtractionFromHtml(html: string, baseUrl: string, truncated
   needsTighteningCount: number;
   lowCitabilityCount: number;
   topFixes: string[];
+  pageType: PageTypeReport;
+  queryMatch: QueryMatchReport | null;
+  citationCheck: CitationCheck;
+  validationNote: string;
 } {
   const stripped = stripChrome(html);
   const region = isolate(stripped);
-  const cleanMarkdown = markdownFromHtml(region.html, baseUrl);
+  const cleanMarkdown = cleanExtractedMarkdown(markdownFromHtml(region.html, baseUrl));
   const wordCount = countWords(cleanMarkdown);
+  const pageType = detectPageType({
+    url: baseUrl,
+    ogType: null,
+    jsonLdTypes: [],
+    articlePresent: /<article\b/i.test(html),
+    hasDateSignal: /datePublished|article:published_time|<time\b/i.test(html),
+  });
+  const query = options.query?.trim() ?? "";
   const rawHtmlBytes = new TextEncoder().encode(html).length;
   const cleanMarkdownChars = cleanMarkdown.length;
   const ratio = rawHtmlBytes === 0 ? 0 : Math.round((cleanMarkdownChars / rawHtmlBytes) * 1000) / 1000;
@@ -529,7 +944,7 @@ export function buildExtractionFromHtml(html: string, baseUrl: string, truncated
   let jsDependencyRisk: JsRisk = "Low";
   if (wordCount < 80 && (shell || scripts >= 2 || warning)) jsDependencyRisk = "High";
   else if ((wordCount < 160 && shell && ratio < 0.05) || (warning && wordCount < 180)) jsDependencyRisk = "Medium";
-  const sections = splitSections(cleanMarkdown);
+  const sections = splitSections(cleanMarkdown, pageType, query);
   const scored = sections.filter((section) => section.wordCount >= 12);
   const pool = scored.length > 0 ? scored : sections;
   const weighted = pool.reduce((total, section) => total + section.score * section.wordCount, 0);
@@ -558,6 +973,10 @@ export function buildExtractionFromHtml(html: string, baseUrl: string, truncated
     needsTighteningCount: sections.filter((section) => section.verdict === "Needs Tightening").length,
     lowCitabilityCount: sections.filter((section) => section.verdict === "Low Citability / Fluff").length,
     topFixes,
+    pageType,
+    queryMatch: queryMatchFor(query, sections),
+    citationCheck: citationCheckFor(baseUrl, sections, options.citationAnswer ?? ""),
+    validationNote: VALIDATION_NOTE,
     diagnostics: {
       rawHtmlBytes,
       cleanMarkdownChars,
@@ -583,6 +1002,10 @@ export function extractionToBrief(
     | "lowCitabilityCount"
     | "topFixes"
     | "sections"
+    | "pageType"
+    | "queryMatch"
+    | "citationCheck"
+    | "validationNote"
   >,
   meta: { columnTitle: string; columnHref: string; toolUrl: string },
 ): string {
@@ -590,6 +1013,7 @@ export function extractionToBrief(
     "# Passage Citability Brief",
     "",
     `URL: ${report.normalizedUrl}`,
+    `Detected page type: ${report.pageType.label}`,
     `Passage readiness: ${report.passageReadinessScore}/100`,
     `SSR words: ${report.diagnostics.wordCount}`,
     `Estimated tokens: ${report.diagnostics.estimatedTokens}`,
@@ -612,11 +1036,18 @@ export function extractionToBrief(
       `- Quotable length: ${section.signals.quotableLength ? "yes" : "no"}`,
       `- Facts and stats: ${section.signals.facts ? "yes" : "no"}`,
       `- List or table: ${section.signals.structured ? "yes" : "no"}`,
+      `- Named entity: ${section.signals.namedEntity ? "yes" : "no"}`,
+      `- Attribute with a value: ${section.signals.attributeValue ? "yes" : "no"}`,
+      `- First sentence answers the heading: ${section.signals.answersHeading ? "yes" : "no"}`,
     );
     if (section.fixes.length === 0) lines.push("- Fixes: none");
     else section.fixes.forEach((fix) => lines.push(`- Fix: ${fix}`));
     lines.push("");
   }
+  if (report.queryMatch) {
+    lines.push("## Query match", "", report.queryMatch.note, "");
+  }
+  lines.push("## Citation check", "", report.citationCheck.note, "", report.validationNote, "");
   lines.push(
     "A crawler can fetch a URL and still have nothing clean to cite.",
     `${meta.columnTitle}: ${meta.columnHref}`,

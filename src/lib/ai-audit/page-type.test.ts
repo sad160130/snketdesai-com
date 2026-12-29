@@ -97,4 +97,47 @@ describe("page type detection", () => {
     );
     assert.equal(article.pageType.id, "article");
   });
+
+  it("detects reference, scripture, product, and local business pages", () => {
+    assert.equal(
+      detectPageType({
+        url: "https://en.wikipedia.org/wiki/PageRank",
+        ogType: "article",
+        jsonLdTypes: ["Article"],
+        articlePresent: true,
+        hasDateSignal: true,
+      }).id,
+      "reference",
+    );
+    assert.equal(
+      detectPageType({
+        url: "https://en.wikisource.org/wiki/Bible_(King_James)/Genesis",
+        ogType: null,
+        jsonLdTypes: [],
+        articlePresent: false,
+        hasDateSignal: false,
+      }).id,
+      "scripture",
+    );
+    assert.equal(
+      detectPageType({
+        url: "https://example.com/products/widget",
+        ogType: "website",
+        jsonLdTypes: ["Product"],
+        articlePresent: false,
+        hasDateSignal: false,
+      }).id,
+      "product",
+    );
+    assert.equal(
+      detectPageType({
+        url: "https://example.com/visit",
+        ogType: "website",
+        jsonLdTypes: ["Restaurant"],
+        articlePresent: false,
+        hasDateSignal: false,
+      }).id,
+      "local_business",
+    );
+  });
 });

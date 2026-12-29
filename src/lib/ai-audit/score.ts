@@ -242,7 +242,7 @@ function typePoints(html: HtmlReport): ScoreBreakdown {
     };
   }
 
-  if (pageType.id === "article") {
+  if (pageType.id === "article" || pageType.id === "reference") {
     if (types.some((type) => isArticleSchemaType(type))) {
       return {
         label: "JSON-LD type",
@@ -272,6 +272,33 @@ function typePoints(html: HtmlReport): ScoreBreakdown {
       points: 0,
       max: 30,
       detail: `${prefix} No JSON-LD types found. An article should use Article, BlogPosting, or NewsArticle.`,
+    };
+  }
+
+  if (pageType.id === "product" && types.some((type) => type === "Product" || type === "ProductGroup" || type === "Offer")) {
+    return {
+      label: "JSON-LD type",
+      points: 30,
+      max: 30,
+      detail: `${prefix} Product types: ${types.join(", ")}.`,
+    };
+  }
+
+  if (pageType.id === "local_business" && types.some((type) => isHomepageEntityType(type) || type === "LocalBusiness")) {
+    return {
+      label: "JSON-LD type",
+      points: 30,
+      max: 30,
+      detail: `${prefix} Local business types: ${types.join(", ")}.`,
+    };
+  }
+
+  if (pageType.id === "scripture" && types.some((type) => type === "Book" || type === "CreativeWork" || type === "WebPage" || isArticleSchemaType(type))) {
+    return {
+      label: "JSON-LD type",
+      points: 30,
+      max: 30,
+      detail: `${prefix} Source-text types: ${types.join(", ")}.`,
     };
   }
 
@@ -316,7 +343,7 @@ function namedPublisher(html: HtmlReport): boolean {
 function attributionPoints(html: HtmlReport): ScoreBreakdown {
   let points = 0;
   const parts: string[] = [];
-  if (html.pageType.id === "article") {
+  if (html.pageType.id === "article" || html.pageType.id === "reference") {
     if (html.author) {
       points += 12;
       parts.push("author");
@@ -397,7 +424,7 @@ function llmsPoints(llmsTxt: LlmsFileReport, llmsFullTxt: LlmsFileReport): Score
 
 function listPoints(html: HtmlReport): ScoreBreakdown {
   const points = html.listCount >= 2 ? 20 : html.listCount === 1 ? 12 : 0;
-  return { label: "Lists", points, max: 20, detail: `${html.listCount} lists in the initial HTML.` };
+  return { label: "Lists", points, max: 20, detail: `${html.listCount} lists in the main content.` };
 }
 
 function tablePoints(html: HtmlReport): ScoreBreakdown {
@@ -405,7 +432,7 @@ function tablePoints(html: HtmlReport): ScoreBreakdown {
     label: "Tables",
     points: html.tableCount > 0 ? 15 : 0,
     max: 15,
-    detail: `${html.tableCount} tables in the initial HTML.`,
+    detail: `${html.tableCount} tables in the main content.`,
   };
 }
 
@@ -418,8 +445,8 @@ function citationPoints(html: HtmlReport): ScoreBreakdown {
     max: 25,
     detail:
       count === 0
-        ? "No links to other domains."
-        : `${count} other domains, including ${html.externalDomains.slice(0, 3).join(", ")}.`,
+        ? "No links to other domains in the main content."
+        : `${count} other domains in the main content, including ${html.externalDomains.slice(0, 3).join(", ")}.`,
   };
 }
 
@@ -444,7 +471,7 @@ function paragraphPoints(html: HtmlReport): ScoreBreakdown {
     label: "Concise paragraphs",
     points,
     max: 20,
-    detail: `${html.paragraphCount} paragraphs, ${concise} in the 20 to 80 word range.`,
+    detail: `${html.paragraphCount} paragraphs in the main content, ${concise} in the 20 to 80 word range.`,
   };
 }
 
@@ -479,12 +506,26 @@ export function scoreAudit(input: {
   const botScore = search.reduce((total, bot) => total + botPoints(bot, measuredRobots), 0);
   const blocked = search.filter((bot) => bot.status === "blocked");
   const restricted = search.filter((bot) => bot.status === "restricted");
-  const openCount = search.filter((bot) => bot.status === "allowed" || (measuredRobots && bot.status === "not_specified")).length;
+  const openCount = search.filter(
+    (bot) =>
+      bot.status === "allowed" ||
+      bot.status === "restricted" ||
+      (measuredRobots && bot.status === "not_specified"),
+  ).length;
 
+  const otherPathNote = search
+    .map((bot) => bot.matchedRule)
+    .find((rule) => /also Disallow:/i.test(rule));
+  const otherPaths = otherPathNote
+    ?.match(/also Disallow: ([^)]+)/i)?.[1]
+    ?.replace(/Disallow:\s*/gi, "")
+    .trim();
   const botDetail = !measuredRobots
     ? "robots.txt could not be checked, so each live search bot is scored as unknown."
     : blocked.length === 0
-      ? `${openCount} of ${search.length} live search bots can fetch ${input.robots.testedPath}.`
+      ? `${openCount} of ${search.length} live search bots can fetch ${input.robots.testedPath}.${
+          otherPaths ? ` Other paths are disallowed (${otherPaths}). That does not change access to this URL.` : ""
+        }`
       : `${listTokens(blocked)} blocked on ${input.robots.testedPath}. ${openCount} of ${search.length} are open or unspecified.`;
 
   const http = httpPoints(input.page);
@@ -553,7 +594,7 @@ export function scoreAudit(input: {
     : `Schema was not read from the page. ${llmsPoints(input.llmsTxt, input.llmsFullTxt).detail}`;
 
   const citabilitySummary = readable && html
-    ? `${html.listCount} lists, ${html.tableCount} tables, ${html.externalDomainCount} cited domains, ${html.conciseParagraphCount} concise paragraphs.`
+    ? `${html.listCount} lists, ${html.tableCount} tables, ${html.externalDomainCount} cited domains in the main content, ${html.conciseParagraphCount} concise paragraphs.`
     : "Not measured. The page HTML was not available, so this is not a content grade.";
 
   const categories: ScoreCategory[] = [
@@ -762,20 +803,20 @@ function buildRecommendations(input: {
         } Add Organization, Person, or LocalBusiness, and include name, url, logo, and sameAs. Article schema and a publish date are not required on a homepage.`,
       });
     }
-  } else if (html && html.pageType.id === "article") {
+  } else if (html && (html.pageType.id === "article" || html.pageType.id === "reference")) {
     if (html.jsonLdTypes.length === 0) {
       drafts.push({
         rank: 20,
         priority: "medium",
         title: "Add Article JSON-LD with a clear type",
-        detail: `Detected page type: Article / Blog Post. No JSON-LD types were found on ${input.normalizedUrl}. Add Article, NewsArticle, or BlogPosting, and include author, publisher, datePublished, and dateModified.`,
+        detail: `Detected page type: ${html.pageType.label}. No JSON-LD types were found on ${input.normalizedUrl}. Add Article, NewsArticle, or BlogPosting, and include author, publisher, datePublished, and dateModified.`,
       });
     } else if (!html.jsonLdTypes.some((type) => isArticleSchemaType(type))) {
       drafts.push({
         rank: 20,
         priority: "medium",
         title: "Add Article JSON-LD with a clear type",
-        detail: `Detected page type: Article / Blog Post. JSON-LD types found: ${html.jsonLdTypes.join(", ")}. Add Article, NewsArticle, or BlogPosting, and include author, publisher, datePublished, and dateModified.`,
+        detail: `Detected page type: ${html.pageType.label}. JSON-LD types found: ${html.jsonLdTypes.join(", ")}. Add Article, NewsArticle, or BlogPosting, and include author, publisher, datePublished, and dateModified.`,
       });
     } else if (!html.author) {
       drafts.push({
@@ -783,6 +824,37 @@ function buildRecommendations(input: {
         priority: "medium",
         title: "Name an author in the structured data",
         detail: `JSON-LD types found: ${html.jsonLdTypes.join(", ")}. None of the blocks include an author. A Person or Organization author makes the page a clearer entity.`,
+      });
+    }
+  } else if (html && html.pageType.id === "product") {
+    if (!html.jsonLdTypes.some((type) => type === "Product" || type === "ProductGroup" || type === "Offer")) {
+      drafts.push({
+        rank: 20,
+        priority: "medium",
+        title: "Add Product JSON-LD with a clear offer",
+        detail: `Detected page type: Product Page. ${
+          html.jsonLdTypes.length ? `JSON-LD types found: ${html.jsonLdTypes.join(", ")}.` : `No JSON-LD types were found on ${input.normalizedUrl}.`
+        } Add Product, and include name, description, brand, and an Offer with price and availability.`,
+      });
+    }
+  } else if (html && html.pageType.id === "local_business") {
+    if (!html.jsonLdTypes.some((type) => isHomepageEntityType(type) || type === "LocalBusiness")) {
+      drafts.push({
+        rank: 20,
+        priority: "medium",
+        title: "Add LocalBusiness JSON-LD with a name and place",
+        detail: `Detected page type: Local Business Page. ${
+          html.jsonLdTypes.length ? `JSON-LD types found: ${html.jsonLdTypes.join(", ")}.` : `No JSON-LD types were found on ${input.normalizedUrl}.`
+        } Add LocalBusiness, and include name, address, telephone, and url.`,
+      });
+    }
+  } else if (html && html.pageType.id === "scripture") {
+    if (html.jsonLdTypes.length === 0) {
+      drafts.push({
+        rank: 20,
+        priority: "medium",
+        title: "Name the source text in JSON-LD",
+        detail: `Detected page type: Scripture or Source Text. No JSON-LD types were found on ${input.normalizedUrl}. Book, CreativeWork, or WebPage markup can name the work and the publisher. Do not rewrite the source text into marketing bullets.`,
       });
     }
   } else if (html) {
@@ -819,12 +891,12 @@ function buildRecommendations(input: {
     });
   }
 
-  if (html && html.listCount === 0 && html.tableCount === 0) {
+  if (html && html.listCount === 0 && html.tableCount === 0 && html.pageType.id !== "scripture") {
     drafts.push({
       rank: 30,
       priority: "medium",
       title: "Add a list or a table for the facts you want quoted",
-      detail: `The initial HTML of ${path} has no lists and no tables. Compact facts are easier to lift into an answer than a long block of prose.`,
+      detail: `The main content of ${path} has no lists and no tables. Compact facts are easier to lift into an answer than a long block of prose.`,
     });
   }
 
@@ -833,7 +905,7 @@ function buildRecommendations(input: {
       rank: 32,
       priority: "medium",
       title: "Cite primary sources with outbound links",
-      detail: "No links to other domains were found. Pages that show their sources are easier to defend as a citation.",
+      detail: "No links to other domains were found in the main content. Pages that show their sources are easier to defend as a citation.",
     });
   }
 

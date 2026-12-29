@@ -103,7 +103,8 @@ describe("robots", () => {
     assert.equal(byToken["OAI-SearchBot"]?.status, "allowed");
     assert.equal(byToken["OAI-SearchBot"]?.source, "explicit");
     assert.equal(byToken.PerplexityBot?.source, "wildcard");
-    assert.equal(byToken.PerplexityBot?.status, "restricted");
+    assert.equal(byToken.PerplexityBot?.status, "allowed");
+    assert.match(byToken.PerplexityBot?.matchedRule ?? "", /also Disallow: \/account/);
     assert.equal(blog.sitemaps[0], "https://example.com/sitemap.xml");
 
     const secret = evaluateCrawlers(body, new URL("https://example.com/account/secret"));
@@ -113,8 +114,22 @@ describe("robots", () => {
 
     const opened = evaluateCrawlers(body, new URL("https://example.com/account/public/page"));
     const openedBot = Object.fromEntries(opened.bots.map((bot) => [bot.token, bot]));
-    assert.equal(openedBot.PerplexityBot?.status, "restricted");
+    assert.equal(openedBot.PerplexityBot?.status, "allowed");
     assert.match(openedBot.PerplexityBot?.matchedRule ?? "", /Allow: \/account\/public/);
+    assert.match(openedBot.PerplexityBot?.matchedRule ?? "", /also Disallow: \/account/);
+  });
+
+  it("scores crawl access from the audited URL, not from other disallowed paths", () => {
+    const wiki = [
+      "User-agent: *",
+      "Disallow: /w/",
+      "Disallow: /api/",
+      "Disallow: /trap/",
+    ].join("\n");
+    const result = evaluateCrawlers(wiki, new URL("https://en.wikipedia.org/wiki/PageRank"));
+    const search = result.bots.filter((bot) => bot.category === "search");
+    assert.equal(search.every((bot) => bot.status === "allowed"), true);
+    assert.match(search[0]?.matchedRule ?? "", /also Disallow: \/w\//);
   });
 
   it("lets an equal-length Allow win", () => {
@@ -168,6 +183,21 @@ describe("html and score", () => {
     assert.equal(report.listCount, 1);
     assert.equal(report.tableCount, 1);
     assert.ok(report.externalDomains.includes("mediapost.com"));
+  });
+
+  it("counts outbound citations from main content, not the footer", () => {
+    const page = `<!doctype html><html><body>
+      <nav><a href="https://fr.wikipedia.org/wiki/PageRank">Francais</a></nav>
+      <main><article>
+        <h1>Fetched and cited</h1>
+        <p>See the primary source at <a href="https://www.mediapost.com/example">MediaPost</a>.</p>
+      </article></main>
+      <footer><a href="https://twitter.com/example">Twitter</a></footer>
+    </body></html>`;
+    const report = analyzeHtml(page, "https://example.com/article");
+    assert.ok(report.externalDomains.includes("mediapost.com"));
+    assert.equal(report.externalDomains.includes("twitter.com"), false);
+    assert.equal(report.externalDomains.includes("fr.wikipedia.org"), false);
   });
 
   it("flags a JavaScript shell", () => {
